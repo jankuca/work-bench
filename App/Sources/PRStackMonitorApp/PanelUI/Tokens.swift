@@ -210,10 +210,10 @@ enum Tokens {
         /// it is a suffix on the identifier, the way `+2` is on `BIL-312`.
         static let metaAffixGap: CGFloat = 2.5
         static let stackGap: CGFloat = 2
-        /// The full footprint of the old 18 pt avatar plus its ring, so the row keeps its
-        /// rhythm: centres stay 16 pt apart.
-        static let avatar: CGFloat = 22
-        static let avatarOverlap: CGFloat = -6
+        /// A touch larger than the 16 pt chip, so the two read as one size class. Centres
+        /// stay 16 pt apart, as they were with the ringed avatar.
+        static let avatar: CGFloat = 20
+        static let avatarOverlap: CGFloat = -4
         static let segmentWidth: CGFloat = 9
         static let segmentHeight: CGFloat = 3
         static let segmentGap: CGFloat = 2
