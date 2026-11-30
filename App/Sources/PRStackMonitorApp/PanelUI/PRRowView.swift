@@ -3,7 +3,7 @@ import SwiftUI
 import PRStackCore
 
 /// One row, left to right: unread gutter, status chip in the stack sleeve, title over
-/// meta, reviewers, release track — and a ✕ on Done rows.
+/// meta, the ⋯ menu slot — and a ✕ on Done rows.
 ///
 /// The row makes no decisions. Which phrase, which tone, whether the repo name appears,
 /// where the row sits in its stack: all of that arrived resolved in ``RowPresentation``,
@@ -12,7 +12,7 @@ import PRStackCore
 struct PRRowView: View {
     var row: RowPresentation
     var isHovered: Bool
-    /// The panel field, so the chip's halo and the reviewer rings sit on the right
+    /// The panel field, so the chip's halo sits on the right
     /// background when the row itself is untinted.
     var fieldColor: Color
 
@@ -128,9 +128,8 @@ struct PRRowView: View {
             }
     }
 
-    /// What sits immediately behind the chip and the avatars — the tint when there is one,
-    /// the panel field otherwise. Both need it opaque: the reviewer rings are cut apart by
-    /// a 1 pt gap of this colour, and a clear one would let the ring behind show through.
+    /// What sits immediately behind the chip and the ⋯ button — the tint when there is one,
+    /// the panel field otherwise. Both need it opaque, or what they cover would show through.
     private var haloColor: Color {
         row.isTinted ? Tokens.rowTint(row.chipTone) : fieldColor
     }
@@ -178,17 +177,7 @@ struct PRRowView: View {
     }
 
     private var trailing: some View {
-        HStack(spacing: Tokens.Row.gap) {
-            if !row.reviewers.isEmpty {
-                ReviewerAvatarsView(
-                    reviewers: row.reviewers,
-                    overflow: row.overflowReviewers,
-                    haloColor: haloColor
-                )
-                .opacity(contentOpacity)
-            }
-            ReleaseTrackView(segments: row.segments)
-                .opacity(contentOpacity)
+        HStack(spacing: Tokens.Row.trailingGap) {
             if row.isDismissible {
                 // The keyboard's `X` is an accelerator, never the only path (§5).
                 Button(action: onDismiss) {
@@ -204,20 +193,17 @@ struct PRRowView: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Dismiss \(row.title)")
             }
+            menuButton
         }
         .fixedSize()
-        .overlay(alignment: .trailing) { menuButton }
     }
 
     /// The ⋯ that opens the row menu: the discoverable path to the actions `R`, `S` and `L`
     /// accelerate, since a right-click menu is not something a panel advertises.
     ///
-    /// Drawn as an **overlay over the release track**, not as a column of its own. In the
-    /// flow it would need a slot reserved on every row — the pointer running down the list
-    /// must not shuffle the tracks sideways — and that slot would widen every row in design
-    /// 2a to make room for a control 2a does not draw. Covering the track while the pointer
-    /// is on the row is the trade design `1d` already makes, where the hovered row's trailing
-    /// slot reads `snooze`, and the track is back the moment the pointer leaves.
+    /// A column of its own at the end of the row, reserved on every non-Done row whether or
+    /// not it is showing, so the pointer running down the list never shuffles the avatars
+    /// sideways. It took over the slot the release track used to fill.
     ///
     /// Done rows keep the ✕ instead: dismissal is the whole of what they offer, and it is
     /// already in the flow.
@@ -240,8 +226,8 @@ struct PRRowView: View {
                     .frame(width: 18, height: 16)
                     .background(
                         RoundedRectangle(cornerRadius: 4, style: .continuous)
-                            // Opaque, and the hovered row's own two layers in order: what
-                            // it covers has to stop showing through.
+                            // The hovered row's own two layers in order, so the button
+                            // reads as a lift of the row rather than a patch on it.
                             .fill(haloColor)
                             .overlay {
                                 RoundedRectangle(cornerRadius: 4, style: .continuous)
