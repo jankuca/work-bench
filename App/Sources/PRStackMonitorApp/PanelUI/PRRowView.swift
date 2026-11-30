@@ -3,7 +3,7 @@ import SwiftUI
 import PRStackCore
 
 /// One row, left to right: unread gutter, status chip in the stack sleeve, title over
-/// meta, reviewers, the ⋯ menu slot — and a ✕ on Done rows.
+/// meta, the ⋯ menu slot — and a ✕ on Done rows.
 ///
 /// The row makes no decisions. Which phrase, which tone, whether the repo name appears,
 /// where the row sits in its stack: all of that arrived resolved in ``RowPresentation``,
@@ -178,18 +178,6 @@ struct PRRowView: View {
 
     private var trailing: some View {
         HStack(spacing: Tokens.Row.trailingGap) {
-            if !row.reviewers.isEmpty {
-                ReviewerAvatarsView(
-                    reviewers: row.reviewers,
-                    overflow: row.overflowReviewers,
-                    // One step quieter than the title: secondary on a normal row,
-                    // tertiary on a dim one.
-                    textColor: row.emphasis == .dim
-                        ? Tokens.textTertiary.color
-                        : Tokens.textSecondary.color
-                )
-                .opacity(contentOpacity)
-            }
             if row.isDismissible {
                 // The keyboard's `X` is an accelerator, never the only path (§5).
                 Button(action: onDismiss) {
