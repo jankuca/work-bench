@@ -210,6 +210,10 @@ enum Tokens {
         static let horizontalMargin: CGFloat = 6
         static let cornerRadius: CGFloat = 7
         static let gap: CGFloat = 9
+        /// Between the pieces of the trailing cluster — reviewers, `+N`, the ⋯ or ✕. Tighter
+        /// than ``gap``: the cluster reads as one control group, and the avatar ring already
+        /// draws 2 pt past its frame, so the visible space is smaller still.
+        static let trailingGap: CGFloat = 4
         /// Always reserved, so a row never shifts when it is marked read.
         static let unreadGutter: CGFloat = 5
         static let unreadDot: CGFloat = 5

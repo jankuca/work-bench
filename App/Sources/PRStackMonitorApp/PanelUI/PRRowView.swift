@@ -178,7 +178,7 @@ struct PRRowView: View {
     }
 
     private var trailing: some View {
-        HStack(spacing: Tokens.Row.gap) {
+        HStack(spacing: Tokens.Row.trailingGap) {
             if !row.reviewers.isEmpty {
                 ReviewerAvatarsView(
                     reviewers: row.reviewers,
