@@ -3,7 +3,7 @@ import PRStackCore
 
 // The four small pieces a row is built from. Split out because each one has a geometry
 // that has to survive the others changing: the sleeve is what makes a stack read as one
-// object, and the reviewer circles overlap without merging into one blob.
+// object, and the reviewer circles fill the footprint the old ringed avatars had.
 
 /// The 16 pt status chip, with its 6 pt mark.
 ///
@@ -130,16 +130,14 @@ struct ReleaseTrackView: View {
     }
 }
 
-/// Reviewer avatars, overlapping by 2 pt, each a solid circle in that reviewer's own state.
+/// Reviewer avatars, overlapping by 6 pt, each a solid circle in that reviewer's own state.
 ///
 /// Initials over the state colour rather than the fetched image. At M3 there is no image
-/// cache, and one colour per circle keeps the verdict readable at 18 pt: green approved,
+/// cache, and one colour per circle keeps the verdict readable at 22 pt: green approved,
 /// red changes requested, grey for everything that is not a verdict.
 struct ReviewerAvatarsView: View {
     var reviewers: [ReviewerBadge]
     var overflow: Int
-    /// The row background, for the 1 pt edge that keeps overlapping circles apart.
-    var haloColor: Color
 
     var body: some View {
         HStack(spacing: 0) {
@@ -161,11 +159,10 @@ struct ReviewerAvatarsView: View {
 
     private func avatar(_ reviewer: ReviewerBadge) -> some View {
         Text(reviewer.initials)
-            .font(Tokens.text(8.5, .semibold))
+            .font(Tokens.text(10, .semibold))
             .foregroundStyle(Color.white)
             .frame(width: Tokens.Row.avatar, height: Tokens.Row.avatar)
             .background(Circle().fill(Tokens.avatarFill(reviewer.tone)))
-            .overlay(Circle().strokeBorder(haloColor, lineWidth: 1))
             .help(reviewer.login)
     }
 
