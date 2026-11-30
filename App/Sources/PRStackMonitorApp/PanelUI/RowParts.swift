@@ -3,7 +3,7 @@ import PRStackCore
 
 // The small pieces a row is built from. Split out because each one has a geometry
 // that has to survive the others changing: the sleeve is what makes a stack read as one
-// object, and the reviewer ring is what makes a state readable without colour.
+// object.
 
 /// The 16 pt status chip, with its 6 pt mark.
 ///
@@ -105,59 +105,42 @@ struct StackSleeveView: View {
     }
 }
 
-/// Reviewer avatars, overlapping by 2 pt, each ringed in that reviewer's own state.
+/// Reviewers as bare initials, each with a small dot underneath in that reviewer's state.
 ///
-/// Initials in the title's colour on an empty circle, so the ring is the only colour an
-/// avatar carries. At M3 there is no image cache to draw a picture from.
-///
-/// "Empty" is painted, not clear: the circle is filled with the row's own background
-/// (plus the hover lift when hovered) so that, where two avatars overlap, the ring of the
-/// one behind stops at the edge of the one in front instead of showing through it.
+/// No circle and no background: the initials take the title's colour and the dot is the
+/// only colour a reviewer carries. That keeps the trailing cluster as light as the meta
+/// line beside it, where a row of filled or ringed avatars outweighed the title.
 struct ReviewerAvatarsView: View {
     var reviewers: [ReviewerBadge]
     var overflow: Int
-    /// The row background: the avatar's own fill, and the 1 pt gap before its state ring.
-    var haloColor: Color
-    /// Whether the row is hovered, so the fill picks up the same lift as the row behind it.
-    var isHovered: Bool
     /// The colour of the row's title, which the initials match.
     var textColor: Color
 
     var body: some View {
-        HStack(spacing: 0) {
+        HStack(alignment: .top, spacing: Tokens.Row.reviewerSpacing) {
             ForEach(Array(reviewers.enumerated()), id: \.offset) { item in
-                avatar(item.element)
-                    .padding(.leading, item.offset == 0 ? 0 : Tokens.Row.avatarOverlap)
-                    .zIndex(Double(reviewers.count - item.offset))
+                reviewer(item.element)
             }
             if overflow > 0 {
                 Text("+\(overflow)")
                     .font(Tokens.text(9, .semibold))
                     .foregroundStyle(Tokens.textTertiary.color)
-                    .padding(.leading, 3)
             }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(label)
     }
 
-    private func avatar(_ reviewer: ReviewerBadge) -> some View {
-        Text(reviewer.initials)
-            .font(Tokens.text(8.5, .semibold))
-            .foregroundStyle(textColor)
-            .frame(width: Tokens.Row.avatar, height: Tokens.Row.avatar)
-            .background(
-                Circle()
-                    .fill(haloColor)
-                    .overlay(Circle().fill(isHovered ? Tokens.rowHover.color : Color.clear))
-            )
-            .overlay(Circle().strokeBorder(haloColor, lineWidth: 1))
-            .background(
-                Circle()
-                    .fill(Tokens.avatarRing(reviewer.tone))
-                    .padding(-Tokens.Row.avatarRing + 1)
-            )
-            .help(reviewer.login)
+    private func reviewer(_ reviewer: ReviewerBadge) -> some View {
+        VStack(spacing: Tokens.Row.reviewerDotGap) {
+            Text(reviewer.initials)
+                .font(Tokens.text(9, .semibold))
+                .foregroundStyle(textColor)
+            Circle()
+                .fill(Tokens.foreground(reviewer.tone))
+                .frame(width: Tokens.Row.reviewerDot, height: Tokens.Row.reviewerDot)
+        }
+        .help(reviewer.login)
     }
 
     private var label: String {

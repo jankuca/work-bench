@@ -145,12 +145,12 @@ public enum MetaToken: Hashable, Sendable {
 
 // MARK: - Reviewers
 
-/// One avatar. The image is not fetched at M3 — initials inside the state ring stand in.
+/// One reviewer: initials, with a dot in their state underneath.
 public struct ReviewerBadge: Hashable, Sendable {
     public var login: String
     public var initials: String
     public var avatarURL: URL?
-    /// The 3 pt ring: this reviewer's own state, not the row's.
+    /// The dot: this reviewer's own state, not the row's.
     public var tone: StatusTone
 
     public init(login: String, initials: String, avatarURL: URL?, tone: StatusTone) {
@@ -602,7 +602,7 @@ public struct RowPresentation: Equatable, Sendable {
     /// newest-state-per-reviewer ordering — taking the first occurrence keeps the current
     /// state and drops the history.
     ///
-    /// On a snoozed row a changes-requested ring goes grey with everything else red on it.
+    /// On a snoozed row a changes-requested dot goes grey with everything else red on it.
     private static func badges(for reviews: [ReviewerState], isSnoozed: Bool) -> [ReviewerBadge] {
         var seen: Set<String> = []
         var badges: [ReviewerBadge] = []

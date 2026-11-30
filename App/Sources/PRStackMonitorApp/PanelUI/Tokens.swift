@@ -111,28 +111,6 @@ enum Tokens {
     /// the white label keeps the contrast it has in light (4.4:1 → 6.2:1).
     static let solidAccent = Adaptive(light: hex(0x5E6AD2), dark: hex(0x4C57B8))
 
-    /// The ring a reviewer avatar wears, one step lighter than the status colour itself.
-    ///
-    /// Lighter than ``foreground`` on purpose: the ring is a solid 2 pt band around an
-    /// 18 pt circle, so at full status strength it reads as a second chip competing with
-    /// the real one. Lifted toward the field it stays legible as state without shouting.
-    static let dangerRing = danger.lightened(light: 0.36, dark: 0.24)
-    static let successRing = success.lightened(light: 0.36, dark: 0.24)
-    static let mergedRing = mergedPurple.lightened(light: 0.36, dark: 0.24)
-    static let amberRing = amber.lightened(light: 0.36, dark: 0.24)
-    static let accentRing = accent.lightened(light: 0.36, dark: 0.24)
-
-    /// Faded toward the field rather than lifted toward white, and much further than the
-    /// coloured rings move at all.
-    ///
-    /// Neutral is the ring on a reviewer who has said nothing — commented, or asked and
-    /// still thinking. It is the only ring carrying no verdict, so it is the only one that
-    /// should recede instead of register, and receding is a different operation from
-    /// lightening: white softens a ring on the light field and *sharpens* the same ring on
-    /// the dark one. Moving each appearance toward its own background is what costs
-    /// contrast in both.
-    static let neutralRing = textTertiary.faded(into: field, light: 0.62, dark: 0.62)
-
     static let neutralChip = Adaptive(light: hex(0xE0E1E5), dark: hex(0x35353A))
 
     /// The sleeve that wraps the chips of one stack run.
@@ -154,18 +132,6 @@ enum Tokens {
         case .merged: return mergedPurple.color
         case .inFlight: return amber.color
         case .accent: return accent.color
-        }
-    }
-
-    /// The ring around a reviewer avatar.
-    static func avatarRing(_ tone: StatusTone) -> Color {
-        switch tone {
-        case .neutral: return neutralRing.color
-        case .danger: return dangerRing.color
-        case .success: return successRing.color
-        case .merged: return mergedRing.color
-        case .inFlight: return amberRing.color
-        case .accent: return accentRing.color
         }
     }
 
@@ -211,8 +177,7 @@ enum Tokens {
         static let cornerRadius: CGFloat = 7
         static let gap: CGFloat = 9
         /// Between the pieces of the trailing cluster — reviewers, `+N`, the ⋯ or ✕. Tighter
-        /// than ``gap``: the cluster reads as one control group, and the avatar ring already
-        /// draws 2 pt past its frame, so the visible space is smaller still.
+        /// than ``gap``: the cluster reads as one control group.
         static let trailingGap: CGFloat = 4
         /// Always reserved, so a row never shifts when it is marked read.
         static let unreadGutter: CGFloat = 5
@@ -229,9 +194,10 @@ enum Tokens {
         /// it is a suffix on the identifier, the way `+2` is on `BIL-312`.
         static let metaAffixGap: CGFloat = 2.5
         static let stackGap: CGFloat = 2
-        static let avatar: CGFloat = 18
-        static let avatarOverlap: CGFloat = -2
-        static let avatarRing: CGFloat = 3
+        /// Reviewers: initials over a dot, side by side with no overlap.
+        static let reviewerSpacing: CGFloat = 5
+        static let reviewerDot: CGFloat = 4
+        static let reviewerDotGap: CGFloat = 1.5
         /// A snoozed row's content, gutter to track. Lighter rather than hidden: the row
         /// is still there and still clickable, it just stops competing with the rows that
         /// are asking for something.
