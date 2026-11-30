@@ -1,7 +1,7 @@
 import SwiftUI
 import PRStackCore
 
-// The four small pieces a row is built from. Split out because each one has a geometry
+// The small pieces a row is built from. Split out because each one has a geometry
 // that has to survive the others changing: the sleeve is what makes a stack read as one
 // object, and the reviewer ring is what makes a state readable without colour.
 
@@ -102,31 +102,6 @@ struct StackSleeveView: View {
         // The grouping is decoration for a relationship the status phrase already states
         // ("waiting on #4127"), so reading it aloud would be repetition.
         .accessibilityHidden(true)
-    }
-}
-
-/// The three 9×3 pt release segments: CI, merged to trunk, contained in a release tag.
-struct ReleaseTrackView: View {
-    var segments: [SegmentState]
-
-    var body: some View {
-        HStack(spacing: Tokens.Row.segmentGap) {
-            ForEach(Array(segments.enumerated()), id: \.offset) { item in
-                RoundedRectangle(cornerRadius: Tokens.Row.segmentRadius, style: .continuous)
-                    .fill(item.element.tone.map(Tokens.foreground) ?? Tokens.emptySegment.color)
-                    .frame(width: Tokens.Row.segmentWidth, height: Tokens.Row.segmentHeight)
-            }
-        }
-        .accessibilityElement()
-        .accessibilityLabel(label)
-    }
-
-    private var label: String {
-        let names = ["checks", "merged", "released"]
-        let reached = zip(names, segments)
-            .filter { $0.1 != .empty }
-            .map { "\($0.0) \($0.1.rawValue)" }
-        return reached.isEmpty ? "not started" : reached.joined(separator: ", ")
     }
 }
 
