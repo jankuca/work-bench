@@ -146,6 +146,7 @@ enum Tokens {
     }
 
     /// The fill of a reviewer avatar: green approved, red changes requested, grey otherwise.
+    /// The ring around it is plain white whatever the state.
     static func avatarFill(_ tone: StatusTone) -> Color {
         switch tone {
         case .success: return avatarSuccess.color
@@ -210,10 +211,9 @@ enum Tokens {
         /// it is a suffix on the identifier, the way `+2` is on `BIL-312`.
         static let metaAffixGap: CGFloat = 2.5
         static let stackGap: CGFloat = 2
-        /// A touch larger than the 16 pt chip, so the two read as one size class. Centres
-        /// stay 16 pt apart, as they were with the ringed avatar.
-        static let avatar: CGFloat = 20
-        static let avatarOverlap: CGFloat = -4
+        static let avatar: CGFloat = 18
+        static let avatarOverlap: CGFloat = -2
+        static let avatarRing: CGFloat = 3
         static let segmentWidth: CGFloat = 9
         static let segmentHeight: CGFloat = 3
         static let segmentGap: CGFloat = 2
