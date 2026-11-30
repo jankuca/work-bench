@@ -130,16 +130,23 @@ struct ReleaseTrackView: View {
     }
 }
 
-/// Reviewer avatars, overlapping by 2 pt, each filled with that reviewer's own state and
-/// ringed in white.
+/// Reviewer avatars, overlapping by 2 pt, each ringed in that reviewer's own state.
 ///
-/// Initials over the state colour rather than the fetched image: green approved, red
-/// changes requested, grey for everything that is not a verdict.
+/// Initials in the title's colour on an empty circle, so the ring is the only colour an
+/// avatar carries. At M3 there is no image cache to draw a picture from.
+///
+/// "Empty" is painted, not clear: the circle is filled with the row's own background
+/// (plus the hover lift when hovered) so that, where two avatars overlap, the ring of the
+/// one behind stops at the edge of the one in front instead of showing through it.
 struct ReviewerAvatarsView: View {
     var reviewers: [ReviewerBadge]
     var overflow: Int
-    /// The row background, for the 1 pt gap between the avatar and its state ring.
+    /// The row background: the avatar's own fill, and the 1 pt gap before its state ring.
     var haloColor: Color
+    /// Whether the row is hovered, so the fill picks up the same lift as the row behind it.
+    var isHovered: Bool
+    /// The colour of the row's title, which the initials match.
+    var textColor: Color
 
     var body: some View {
         HStack(spacing: 0) {
@@ -162,13 +169,17 @@ struct ReviewerAvatarsView: View {
     private func avatar(_ reviewer: ReviewerBadge) -> some View {
         Text(reviewer.initials)
             .font(Tokens.text(8.5, .semibold))
-            .foregroundStyle(Color.white)
+            .foregroundStyle(textColor)
             .frame(width: Tokens.Row.avatar, height: Tokens.Row.avatar)
-            .background(Circle().fill(Tokens.avatarFill(reviewer.tone)))
+            .background(
+                Circle()
+                    .fill(haloColor)
+                    .overlay(Circle().fill(isHovered ? Tokens.rowHover.color : Color.clear))
+            )
             .overlay(Circle().strokeBorder(haloColor, lineWidth: 1))
             .background(
                 Circle()
-                    .fill(Color.white)
+                    .fill(Tokens.avatarRing(reviewer.tone))
                     .padding(-Tokens.Row.avatarRing + 1)
             )
             .help(reviewer.login)

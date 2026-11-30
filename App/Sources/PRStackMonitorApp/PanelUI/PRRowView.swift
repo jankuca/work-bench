@@ -183,7 +183,9 @@ struct PRRowView: View {
                 ReviewerAvatarsView(
                     reviewers: row.reviewers,
                     overflow: row.overflowReviewers,
-                    haloColor: haloColor
+                    haloColor: haloColor,
+                    isHovered: isHovered,
+                    textColor: Tokens.titleColor(row.emphasis)
                 )
                 .opacity(contentOpacity)
             }

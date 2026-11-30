@@ -111,14 +111,27 @@ enum Tokens {
     /// the white label keeps the contrast it has in light (4.4:1 → 6.2:1).
     static let solidAccent = Adaptive(light: hex(0x5E6AD2), dark: hex(0x4C57B8))
 
-    /// The solid fill of a reviewer avatar, which carries white initials.
+    /// The ring a reviewer avatar wears, one step lighter than the status colour itself.
     ///
-    /// Its own pair rather than ``foreground``: a status colour lifts in dark appearance to
-    /// stay legible *on* the field, and a fill has to stay deep enough for a white label to
-    /// sit on it — the same split as ``solidAccent``. Grey is every non-verdict state.
-    static let avatarSuccess = Adaptive(light: hex(0x1A7F37), dark: hex(0x238636))
-    static let avatarDanger = Adaptive(light: hex(0xCF222E), dark: hex(0xDA3633))
-    static let avatarNeutral = Adaptive(light: hex(0x6E7781), dark: hex(0x5F646D))
+    /// Lighter than ``foreground`` on purpose: the ring is a solid 2 pt band around an
+    /// 18 pt circle, so at full status strength it reads as a second chip competing with
+    /// the real one. Lifted toward the field it stays legible as state without shouting.
+    static let dangerRing = danger.lightened(light: 0.36, dark: 0.24)
+    static let successRing = success.lightened(light: 0.36, dark: 0.24)
+    static let mergedRing = mergedPurple.lightened(light: 0.36, dark: 0.24)
+    static let amberRing = amber.lightened(light: 0.36, dark: 0.24)
+    static let accentRing = accent.lightened(light: 0.36, dark: 0.24)
+
+    /// Faded toward the field rather than lifted toward white, and much further than the
+    /// coloured rings move at all.
+    ///
+    /// Neutral is the ring on a reviewer who has said nothing — commented, or asked and
+    /// still thinking. It is the only ring carrying no verdict, so it is the only one that
+    /// should recede instead of register, and receding is a different operation from
+    /// lightening: white softens a ring on the light field and *sharpens* the same ring on
+    /// the dark one. Moving each appearance toward its own background is what costs
+    /// contrast in both.
+    static let neutralRing = textTertiary.faded(into: field, light: 0.62, dark: 0.62)
 
     static let neutralChip = Adaptive(light: hex(0xE0E1E5), dark: hex(0x35353A))
     static let emptySegment = Adaptive(light: hex(0xE4E4E7), dark: hex(0x38383D))
@@ -145,13 +158,15 @@ enum Tokens {
         }
     }
 
-    /// The fill of a reviewer avatar: green approved, red changes requested, grey otherwise.
-    /// The ring around it is plain white whatever the state.
-    static func avatarFill(_ tone: StatusTone) -> Color {
+    /// The ring around a reviewer avatar.
+    static func avatarRing(_ tone: StatusTone) -> Color {
         switch tone {
-        case .success: return avatarSuccess.color
-        case .danger: return avatarDanger.color
-        case .neutral, .merged, .inFlight, .accent: return avatarNeutral.color
+        case .neutral: return neutralRing.color
+        case .danger: return dangerRing.color
+        case .success: return successRing.color
+        case .merged: return mergedRing.color
+        case .inFlight: return amberRing.color
+        case .accent: return accentRing.color
         }
     }
 
