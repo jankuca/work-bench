@@ -107,13 +107,13 @@ struct StackSleeveView: View {
 
 /// Reviewers as bare initials, each with a small dot underneath in that reviewer's state.
 ///
-/// No circle and no background: the initials take the title's colour and the dot is the
+/// No circle and no background: the initials sit a step below the title's colour and the dot is the
 /// only colour a reviewer carries. That keeps the trailing cluster as light as the meta
 /// line beside it, where a row of filled or ringed avatars outweighed the title.
 struct ReviewerAvatarsView: View {
     var reviewers: [ReviewerBadge]
     var overflow: Int
-    /// The colour of the row's title, which the initials match.
+    /// The initials' colour, one step quieter than the row's title.
     var textColor: Color
 
     var body: some View {

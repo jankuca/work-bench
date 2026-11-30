@@ -182,7 +182,11 @@ struct PRRowView: View {
                 ReviewerAvatarsView(
                     reviewers: row.reviewers,
                     overflow: row.overflowReviewers,
-                    textColor: Tokens.titleColor(row.emphasis)
+                    // One step quieter than the title: secondary on a normal row,
+                    // tertiary on a dim one.
+                    textColor: row.emphasis == .dim
+                        ? Tokens.textTertiary.color
+                        : Tokens.textSecondary.color
                 )
                 .opacity(contentOpacity)
             }

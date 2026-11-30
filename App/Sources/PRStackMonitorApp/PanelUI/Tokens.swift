@@ -197,7 +197,7 @@ enum Tokens {
         /// Reviewers: initials over a dot, side by side with no overlap.
         static let reviewerSpacing: CGFloat = 5
         static let reviewerDot: CGFloat = 4
-        static let reviewerDotGap: CGFloat = 1.5
+        static let reviewerDotGap: CGFloat = 2.5
         /// A snoozed row's content, gutter to track. Lighter rather than hidden: the row
         /// is still there and still clickable, it just stops competing with the rows that
         /// are asking for something.
