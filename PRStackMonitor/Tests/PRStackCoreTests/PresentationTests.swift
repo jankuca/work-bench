@@ -136,8 +136,8 @@ final class RowPresentationTests: XCTestCase {
         XCTAssertTrue(presented.isSnoozed)
     }
 
-    /// Red checks and a changes-requested ring are both failures, and a snoozed row shows
-    /// neither: the track's checks segment empties and the ring goes grey.
+    /// Red checks and a changes-requested review are both failures, and a snoozed row shows
+    /// neither: the track's checks segment empties and the avatar goes grey.
     func testSnoozedRowShowsNoFailures() throws {
         var pr = pullRequest()
         pr.checks = .failing(2)

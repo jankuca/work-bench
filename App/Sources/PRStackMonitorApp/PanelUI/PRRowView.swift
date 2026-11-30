@@ -12,7 +12,7 @@ import PRStackCore
 struct PRRowView: View {
     var row: RowPresentation
     var isHovered: Bool
-    /// The panel field, so the chip's halo and the reviewer rings sit on the right
+    /// The panel field, so the chip's halo and the reviewer avatars' edges sit on the right
     /// background when the row itself is untinted.
     var fieldColor: Color
 
@@ -129,8 +129,8 @@ struct PRRowView: View {
     }
 
     /// What sits immediately behind the chip and the avatars — the tint when there is one,
-    /// the panel field otherwise. Both need it opaque: the reviewer rings are cut apart by
-    /// a 1 pt gap of this colour, and a clear one would let the ring behind show through.
+    /// the panel field otherwise. Both need it opaque: overlapping reviewer avatars are cut
+    /// apart by a 1 pt edge of this colour, and a clear one would let the one behind show.
     private var haloColor: Color {
         row.isTinted ? Tokens.rowTint(row.chipTone) : fieldColor
     }

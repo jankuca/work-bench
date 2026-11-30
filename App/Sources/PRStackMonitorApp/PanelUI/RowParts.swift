@@ -3,7 +3,7 @@ import PRStackCore
 
 // The four small pieces a row is built from. Split out because each one has a geometry
 // that has to survive the others changing: the sleeve is what makes a stack read as one
-// object, and the reviewer ring is what makes a state readable without colour.
+// object, and the reviewer circles overlap without merging into one blob.
 
 /// The 16 pt status chip, with its 6 pt mark.
 ///
@@ -130,15 +130,15 @@ struct ReleaseTrackView: View {
     }
 }
 
-/// Reviewer avatars, overlapping by 2 pt, each ringed in that reviewer's own state.
+/// Reviewer avatars, overlapping by 2 pt, each a solid circle in that reviewer's own state.
 ///
-/// Initials over a login-derived colour rather than the fetched image. At M3 there is no
-/// image cache, and this is the fallback that has to exist anyway — an avatar URL that
-/// 404s or a reviewer with no picture set.
+/// Initials over the state colour rather than the fetched image. At M3 there is no image
+/// cache, and one colour per circle keeps the verdict readable at 18 pt: green approved,
+/// red changes requested, grey for everything that is not a verdict.
 struct ReviewerAvatarsView: View {
     var reviewers: [ReviewerBadge]
     var overflow: Int
-    /// The row background, for the 1 pt gap between the avatar and its state ring.
+    /// The row background, for the 1 pt edge that keeps overlapping circles apart.
     var haloColor: Color
 
     var body: some View {
@@ -164,13 +164,8 @@ struct ReviewerAvatarsView: View {
             .font(Tokens.text(8.5, .semibold))
             .foregroundStyle(Color.white)
             .frame(width: Tokens.Row.avatar, height: Tokens.Row.avatar)
-            .background(Circle().fill(AvatarPalette.color(for: reviewer.login)))
+            .background(Circle().fill(Tokens.avatarFill(reviewer.tone)))
             .overlay(Circle().strokeBorder(haloColor, lineWidth: 1))
-            .background(
-                Circle()
-                    .fill(Tokens.avatarRing(reviewer.tone))
-                    .padding(-Tokens.Row.avatarRing + 1)
-            )
             .help(reviewer.login)
     }
 
@@ -178,30 +173,5 @@ struct ReviewerAvatarsView: View {
         guard !reviewers.isEmpty else { return "no reviewers" }
         let described = reviewers.map { "\($0.login) \($0.tone.rawValue)" }.joined(separator: ", ")
         return overflow > 0 ? described + ", and \(overflow) more" : described
-    }
-}
-
-/// A stable colour per login.
-///
-/// FNV-1a rather than `hashValue`: Swift seeds its hashing per process, so a login's
-/// avatar would change colour on every launch. That is not a correctness bug, which is
-/// exactly why it would survive review — it just makes the panel feel unreliable.
-enum AvatarPalette {
-    /// GitHub-ish hues, all dark enough for white initials at 8.5 pt.
-    private static let colors: [Color] = [
-        Color(nsColor: NSColor(srgbRed: 0.29, green: 0.44, blue: 0.65, alpha: 1)),
-        Color(nsColor: NSColor(srgbRed: 0.51, green: 0.31, blue: 0.87, alpha: 1)),
-        Color(nsColor: NSColor(srgbRed: 0.04, green: 0.41, blue: 0.85, alpha: 1)),
-        Color(nsColor: NSColor(srgbRed: 0.75, green: 0.22, blue: 0.54, alpha: 1)),
-        Color(nsColor: NSColor(srgbRed: 0.10, green: 0.50, blue: 0.22, alpha: 1)),
-        Color(nsColor: NSColor(srgbRed: 0.71, green: 0.33, blue: 0.04, alpha: 1))
-    ]
-
-    static func color(for login: String) -> Color {
-        var hash: UInt32 = 2_166_136_261
-        for byte in login.utf8 {
-            hash = (hash ^ UInt32(byte)) &* 16_777_619
-        }
-        return colors[Int(hash % UInt32(colors.count))]
     }
 }
