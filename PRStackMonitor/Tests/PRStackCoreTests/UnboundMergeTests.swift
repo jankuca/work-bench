@@ -232,4 +232,39 @@ final class UnboundMergeTests: XCTestCase {
             "a repository that cuts releases still waits for one"
         )
     }
+
+    /// A merge into an integration branch whose record was retired for want of releases is
+    /// not one that spent its comparison allowance. When the repository cuts a release, the
+    /// anchor that would read it as finished is forgotten, and the merge is tracked again.
+    func testARegainedRepositoryTracksItsIntegrationBranchMergesAgain() {
+        let id = PRID(repo: "acme/tools", number: 3)
+        let anchor = MergeAnchor(outcome: .untracked(branch: "develop"), checkedAt: mergedAt)
+        // Still comparing: an integration-branch merge under its allowance keeps its record.
+        var state = LocalState(
+            unboundMerges: [id: UnboundMerge(mergeCommit: "9f1c2ab", mergedAt: mergedAt)],
+            mergeAnchors: [id: anchor]
+        )
+
+        state.noteReleaseHistory(withoutReleases: ["acme/tools"], withReleases: [])
+        XCTAssertNil(state.unboundMerges[id])
+        XCTAssertEqual(state.mergeAnchors[id], anchor, "nothing is forgotten while it has no releases")
+
+        state.noteReleaseHistory(withoutReleases: [], withReleases: ["acme/tools"])
+        state.recordMerges(from: [merged(3, repo: "acme/tools")])
+
+        XCTAssertNil(state.mergeAnchors[id])
+        XCTAssertNotNil(state.unboundMerges[id])
+    }
+
+    /// Forgetting is only for a repository coming back. One that has always cut releases
+    /// keeps an anchor that really did spend its allowance.
+    func testAnAlwaysReleasingRepositoryKeepsItsSpentAnchors() {
+        let id = PRID(repo: "acme/billing", number: 3)
+        let anchor = MergeAnchor(outcome: .untracked(branch: "develop"), checkedAt: mergedAt)
+        var state = LocalState(mergeAnchors: [id: anchor])
+
+        state.noteReleaseHistory(withoutReleases: [], withReleases: ["acme/billing"])
+
+        XCTAssertEqual(state.mergeAnchors[id], anchor)
+    }
 }

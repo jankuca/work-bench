@@ -419,6 +419,10 @@ public struct GitHubPollResult: Equatable, Sendable {
         local.recordMerges(from: pullRequests)
         local.apply(baseBranches)
         local.apply(release)
+        // Again, for a repository this release result just found cutting releases again:
+        // the first pass skipped its merges, and a merge about to leave the closed search's
+        // window would otherwise never be recorded at all. Idempotent for everything else.
+        local.recordMerges(from: pullRequests)
         // Last, so a parent that bound on this very poll takes its whole stack with it.
         local.bindInheritedReleases(from: pullRequests)
     }

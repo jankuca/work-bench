@@ -579,12 +579,31 @@ public struct LocalState: Equatable, Sendable {
     /// one poll should say both, but if two reads disagreed, the one that found a release is
     /// the one whose mistake costs only a little: a merge recorded that did not need to be,
     /// rather than a release missed.
+    ///
+    /// A repository coming *back* — a first release, or a pattern fixed in Settings — also
+    /// forgets the `untracked` anchors of its merges that have no unbound record left.
+    /// ``hasFinishedReleaseTracking(_:)`` reads that pair as "spent its comparison
+    /// allowance", but a record dropped above was retired for having no releases, not for
+    /// spending anything, and left as it is the merge would never be tracked again. Without
+    /// the anchor the chain is asked about once more, and ``recordMerges(from:)`` records
+    /// the merge. One that really had spent its allowance is re-asked too, and spends it
+    /// again — bounded, and only for a repository that lost its releases and then regained
+    /// them.
     public mutating func noteReleaseHistory(withoutReleases: Set<String>, withReleases: Set<String>) {
         let gained = withoutReleases.subtracting(withReleases)
+        let regained = repositoriesWithoutReleases.intersection(withReleases)
         repositoriesWithoutReleases.formUnion(gained)
         repositoriesWithoutReleases.subtract(withReleases)
-        guard !gained.isEmpty else { return }
-        unboundMerges = unboundMerges.filter { !gained.contains($0.key.repo) }
+        if !gained.isEmpty {
+            unboundMerges = unboundMerges.filter { !gained.contains($0.key.repo) }
+        }
+        if !regained.isEmpty {
+            mergeAnchors = mergeAnchors.filter { id, anchor in
+                guard regained.contains(id.repo), unboundMerges[id] == nil,
+                      case .untracked = anchor.outcome else { return true }
+                return false
+            }
+        }
     }
 
     /// The oldest merge still waiting for a tag, which is the merged query's lower bound.

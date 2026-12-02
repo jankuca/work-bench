@@ -498,5 +498,10 @@ final class GitHubPollTests: XCTestCase {
         XCTAssertTrue(tracker.received.isEmpty, "its merge is not waiting for a tag")
         result.apply(to: &local)
         XCTAssertTrue(local.repositoriesWithoutReleases.isEmpty, "its first release puts it back")
+        XCTAssertEqual(
+            Set(local.unboundMerges.keys),
+            [PRID(repo: "acme/billing", number: 9)],
+            "and its merge is recorded on the same poll, not the next one"
+        )
     }
 }

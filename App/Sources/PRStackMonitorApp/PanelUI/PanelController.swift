@@ -501,6 +501,10 @@ final class PanelController: ObservableObject {
             // binding written against the old one would be permanent.
             local.apply(product.baseBranches)
             local.apply(product.release)
+            // Again, for a repository that release result just found cutting releases again:
+            // the first pass skipped its merges, and one about to leave the closed search's
+            // window would otherwise never be recorded. Idempotent for every other row.
+            local.recordMerges(from: snapshot.pullRequests)
             // A pull request merged into another one shipped when *that* one shipped. The
             // proof is the parent row, which the closed search stops returning once it
             // binds — so the inherited release is written down here rather than re-derived,
