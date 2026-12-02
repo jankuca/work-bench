@@ -88,9 +88,9 @@ public struct LinearClient {
         return combined
     }
 
-    /// One request, plus at most one retry.
+    /// One request, plus a retry for every round that settles something.
     ///
-    /// The retry exists because of a schema detail with an outsized blast radius: Linear
+    /// The retries exist because of a schema detail with an outsized blast radius: Linear
     /// declares `issue(id:)` as non-null, so an identifier it does not have does not come
     /// back as a null field — the error propagates to the nearest nullable parent, which is
     /// `data` itself, and the whole batch comes back empty. One `UTF-8` scanned out of a
@@ -99,14 +99,21 @@ public struct LinearClient {
     ///
     /// What makes it recoverable is `errors[].path`: it names the aliases that failed. So a
     /// wholly-nulled response is not abandoned — the named aliases are set aside, classified
-    /// by what the error says went wrong, and the rest are asked for again. Exactly once: a
-    /// second failure means the response is not telling us which field is at fault, and
-    /// retrying a shrinking batch until it empties would turn one bad poll into forty
-    /// requests.
+    /// by what the error says went wrong, and the rest are asked for again.
+    ///
+    /// **Until the batch is settled, not once.** A non-null failure aborts execution at the
+    /// first field that throws, so a response typically names *one* alias however many are
+    /// missing. Stopping after a single retry settled two junk identifiers per poll and left
+    /// every real ticket in the batch unresolved until the rest had been worked through a
+    /// poll at a time — at the idle interval, six `UTF-8`-shaped strings across a user's pull
+    /// requests kept every project heading away for a quarter of an hour.
+    ///
+    /// It cannot spin. A round that settles nothing ends the loop, and every other round
+    /// removes at least one identifier, so a batch of `n` costs at most `n + 1` requests —
+    /// once: the negatives are cached, so the same junk is not asked about again for a day.
     private func resolveBatch(_ identifiers: [String]) async throws -> IssueBatchResult {
         var result = IssueBatchResult()
         var pending = identifiers
-        var attempt = 0
 
         while !pending.isEmpty {
             let batch = IssueBatchQuery.build(identifiers: pending)
@@ -153,12 +160,11 @@ public struct LinearClient {
             let settled = answered.union(notFound).union(failed)
             pending = pending.filter { !settled.contains($0) }
 
-            attempt += 1
             if pending.isEmpty { break }
-            if attempt > 1 || settled.isEmpty {
-                // Either the retry has been spent, or the response settled nothing and a
-                // retry would send the identical request. Leave the rest unresolved: no
-                // answer is a worse thing to cache than a wrong one.
+            if settled.isEmpty {
+                // The response settled nothing, so a retry would send the identical request.
+                // Leave the rest unresolved: no answer is a worse thing to cache than a
+                // wrong one.
                 result.unresolved.formUnion(pending)
                 break
             }

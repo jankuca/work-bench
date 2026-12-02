@@ -144,8 +144,7 @@ final class LinearClientTests: XCTestCase {
     /// non-null, so an identifier it does not have nulls `data` **for the whole batch**.
     /// One `UTF-8` in a title would otherwise cost every other row its project heading.
     ///
-    /// `errors[].path` names the alias that failed, so the batch is retried without it —
-    /// once.
+    /// `errors[].path` names the alias that failed, so the batch is retried without it.
     func testAWhollyNulledBatchIsRetriedWithoutTheAliasTheErrorBlames() async throws {
         let transport = StubTransport(responses: [
             .json(
@@ -176,8 +175,8 @@ final class LinearClientTests: XCTestCase {
         XCTAssertEqual(try transport.requestedIdentifiers(1), ["BIL-312", "SRC-97"])
     }
 
-    /// Exactly one retry. A response that blames nothing gives no way to make progress, and
-    /// re-sending the identical request would spin.
+    /// No retry at all when nothing is blamed. A response that names no alias gives no way
+    /// to make progress, and re-sending the identical request would spin.
     func testABatchThatBlamesNothingIsNotRetried() async throws {
         let transport = StubTransport(responses: [
             .json(#"{"data": null, "errors": [{"message": "Internal error"}]}"#)
@@ -191,16 +190,94 @@ final class LinearClientTests: XCTestCase {
         XCTAssertEqual(transport.requestCount, 1)
     }
 
-    /// Two missing aliases, blamed one per round: the second failure has spent the retry,
-    /// so what is left comes back unresolved rather than driving a third request.
-    func testTheRetryIsSpentOnceEvenIfMoreAliasesFail() async throws {
+    /// Two missing aliases, blamed one per round — which is how a non-null failure reports:
+    /// execution stops at the first field that throws, so the response names one alias
+    /// however many are missing. The batch keeps going until it is settled, and the real
+    /// ticket resolves on this poll rather than on the poll after the junk is cached.
+    func testEveryBlamedAliasIsSetAsideUntilTheBatchIsSettled() async throws {
         let missing = #"{"data": null, "errors": [{"message": "Entity not found: Issue", "path": ["a1"]}]}"#
-        let transport = StubTransport(responses: [.json(missing), .json(missing)])
+        let transport = StubTransport(responses: [
+            .json(missing),
+            .json(missing),
+            .json(#"{"data": {"a0": {"identifier": "BIL-312", "project": {"id": "proj-billing", "name": "Billing"}}}}"#)
+        ])
 
         let result = try await client(transport).resolve(identifiers: ["BIL-312", "UTF-8", "SHA-256"])
 
+        XCTAssertEqual(Set(result.found.keys), ["BIL-312"])
+        XCTAssertEqual(result.found["BIL-312"]?.projectName, "Billing")
         XCTAssertEqual(result.unknown, ["UTF-8", "SHA-256"])
-        XCTAssertEqual(result.unresolved, ["BIL-312"])
+        XCTAssertTrue(result.unresolved.isEmpty)
+        XCTAssertEqual(transport.requestCount, 3)
+        XCTAssertEqual(try transport.requestedIdentifiers(1), ["BIL-312", "SHA-256"])
+        XCTAssertEqual(try transport.requestedIdentifiers(2), ["BIL-312"])
+    }
+
+    /// The regression in full: a batch with more junk than one retry could clear. Every
+    /// real ticket in it used to wait out a poll per two junk identifiers.
+    func testManyJunkIdentifiersDoNotHoldBackTheRealOnes() async throws {
+        let junk = ["UTF-8", "SHA-256", "ISO-8601", "RFC-3339", "X-1", "MD-5"]
+        let identifiers = ["BIL-312"] + junk + ["SRC-97"]
+        // Each round blames whichever junk identifier now sits at alias `a1` — the real
+        // tickets are first and last, so the junk is always in between.
+        var responses: [HTTPResponse] = junk.map { _ in
+            .json(#"{"data": null, "errors": [{"message": "Entity not found: Issue", "path": ["a1"]}]}"#)
+        }
+        responses.append(
+            .json(
+                """
+                {"data": {
+                  "a0": {"identifier": "BIL-312", "project": {"id": "proj-billing", "name": "Billing"}},
+                  "a1": {"identifier": "SRC-97", "project": {"id": "proj-source", "name": "Source"}}
+                }}
+                """
+            )
+        )
+        let transport = StubTransport(responses: responses)
+
+        let result = try await client(transport).resolve(identifiers: identifiers)
+
+        XCTAssertEqual(Set(result.found.keys), ["BIL-312", "SRC-97"])
+        XCTAssertEqual(result.unknown, Set(junk))
+        XCTAssertTrue(result.unresolved.isEmpty)
+        XCTAssertEqual(transport.requestCount, junk.count + 1)
+    }
+
+    /// A failure that is not a not-found is set aside like one — so it cannot hold the
+    /// rest of the batch hostage — but is reported unresolved, to be asked again next poll.
+    func testAFailureThatIsNotANotFoundIsSetAsideButNotCached() async throws {
+        let transport = StubTransport(responses: [
+            .json(
+                """
+                {"data": null,
+                 "errors": [{"message": "You do not have access to this resource", "path": ["a0"],
+                             "extensions": {"code": "FEATURE_NOT_ACCESSIBLE"}}]}
+                """
+            ),
+            .json(#"{"data": null, "errors": [{"message": "Entity not found: Issue", "path": ["a0"]}]}"#),
+            .json(#"{"data": {"a0": {"identifier": "BIL-312", "project": {"id": "proj-billing", "name": "Billing"}}}}"#)
+        ])
+
+        let result = try await client(transport).resolve(identifiers: ["SEC-1", "UTF-8", "BIL-312"])
+
+        XCTAssertEqual(Set(result.found.keys), ["BIL-312"])
+        XCTAssertEqual(result.unknown, ["UTF-8"])
+        XCTAssertEqual(result.unresolved, ["SEC-1"])
+        XCTAssertEqual(transport.requestCount, 3)
+    }
+
+    /// The loop still ends when a round stops making progress, part way through.
+    func testARoundThatSettlesNothingEndsTheRetries() async throws {
+        let transport = StubTransport(responses: [
+            .json(#"{"data": null, "errors": [{"message": "Entity not found: Issue", "path": ["a1"]}]}"#),
+            .json(#"{"data": null, "errors": [{"message": "Internal error"}]}"#)
+        ])
+
+        let result = try await client(transport).resolve(identifiers: ["BIL-312", "UTF-8", "SRC-97"])
+
+        XCTAssertTrue(result.found.isEmpty)
+        XCTAssertEqual(result.unknown, ["UTF-8"])
+        XCTAssertEqual(result.unresolved, ["BIL-312", "SRC-97"])
         XCTAssertEqual(transport.requestCount, 2)
     }
 
