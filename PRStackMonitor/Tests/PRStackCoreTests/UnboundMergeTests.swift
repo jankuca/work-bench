@@ -141,4 +141,95 @@ final class UnboundMergeTests: XCTestCase {
         state.recordMerges(from: [merged(2), merged(3, mergedAt: old), merged(4)])
         XCTAssertEqual(state.oldestUnboundMergeAt, old)
     }
+
+    // MARK: - Repositories without releases
+
+    /// A merge in a repository that cuts no releases has no tag to wait for. Recording one
+    /// would hold the closed search's window open at its merge date for as long as the row
+    /// is in it — which is how a repository with no tags kept four months of closed pull
+    /// requests in every sweep.
+    func testAMergeInARepositoryWithoutReleasesIsNotRecorded() {
+        var state = LocalState(repositoriesWithoutReleases: ["acme/tools"])
+
+        state.recordMerges(from: [merged(2), merged(3, repo: "acme/tools")])
+
+        XCTAssertEqual(Set(state.unboundMerges.keys), [PRID(repo: "acme/billing", number: 2)])
+    }
+
+    /// Learning that a repository cuts no releases retires the merges already waiting in it,
+    /// and with them the lower bound they were holding back.
+    func testARepositoryWithoutReleasesRetiresItsWaitingMerges() {
+        let old = Date(timeIntervalSince1970: 1_700_000_000)
+        var state = LocalState.empty
+        state.recordMerges(from: [merged(2), merged(3, repo: "acme/tools", mergedAt: old)])
+        XCTAssertEqual(state.oldestUnboundMergeAt, old)
+
+        state.noteReleaseHistory(withoutReleases: ["acme/tools"], withReleases: ["acme/billing"])
+
+        XCTAssertEqual(state.repositoriesWithoutReleases, ["acme/tools"])
+        XCTAssertEqual(Set(state.unboundMerges.keys), [PRID(repo: "acme/billing", number: 2)])
+        XCTAssertEqual(state.oldestUnboundMergeAt, mergedAt)
+        XCTAssertFalse(state.cutsReleases("acme/tools"))
+        XCTAssertTrue(state.cutsReleases("acme/billing"))
+    }
+
+    /// A first release — or a pattern fixed in Settings — puts the repository back, and its
+    /// merges are recorded again from then on.
+    func testAFirstReleaseTracksTheRepositoryAgain() {
+        var state = LocalState(repositoriesWithoutReleases: ["acme/tools"])
+
+        state.noteReleaseHistory(withoutReleases: [], withReleases: ["acme/tools"])
+        state.recordMerges(from: [merged(3, repo: "acme/tools")])
+
+        XCTAssertTrue(state.repositoriesWithoutReleases.isEmpty)
+        XCTAssertEqual(Set(state.unboundMerges.keys), [PRID(repo: "acme/tools", number: 3)])
+    }
+
+    /// Named both ways, the release wins: recording a merge that did not need it costs a
+    /// little, missing a release costs the row its binding.
+    func testAReleaseOutranksNoReleasesForTheSameRepository() {
+        var state = LocalState.empty
+        state.recordMerges(from: [merged(3, repo: "acme/tools")])
+
+        state.noteReleaseHistory(withoutReleases: ["acme/tools"], withReleases: ["acme/tools"])
+
+        XCTAssertTrue(state.repositoriesWithoutReleases.isEmpty)
+        XCTAssertEqual(state.unboundMerges.count, 1)
+    }
+
+    /// Persisted, so a relaunch does not re-record every merge in the window and send the
+    /// search back to the oldest one before the tracker has looked again.
+    func testRepositoriesWithoutReleasesSurviveARoundTrip() throws {
+        let state = LocalState(repositoriesWithoutReleases: ["acme/web", "acme/tools"])
+        let data = try JSONEncoder().encode(state)
+
+        XCTAssertEqual(try JSONDecoder().decode(LocalState.self, from: data), state)
+        // Sorted on disk, so the file does not churn between writes.
+        let object = try XCTUnwrap(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        XCTAssertEqual(object["repositoriesWithoutReleases"] as? [String], ["acme/tools", "acme/web"])
+    }
+
+    /// A file from before this existed decodes with every repository assumed to cut
+    /// releases — the behaviour it was written under.
+    func testAFileWithoutTheKeyAssumesReleases() throws {
+        let state = try JSONDecoder().decode(LocalState.self, from: Data("{}".utf8))
+        XCTAssertTrue(state.repositoriesWithoutReleases.isEmpty)
+    }
+
+    /// The row itself: merged, finished, and in Done rather than `awaiting release`.
+    func testAMergeInARepositoryWithoutReleasesIsDone() {
+        let local = LocalState(repositoriesWithoutReleases: ["acme/tools"])
+        let pullRequest = merged(3, repo: "acme/tools")
+
+        let stage = Derivation.releaseStage(for: pullRequest, in: [:], local: local)
+        let status = RowStatusResolver.resolve(pullRequest: pullRequest, releaseStage: stage, parent: nil)
+
+        XCTAssertEqual(stage, .mergedWithoutReleases)
+        XCTAssertTrue(status.belongsInDone)
+        XCTAssertEqual(
+            Derivation.releaseStage(for: merged(2), in: [:], local: local),
+            .mergedAwaitingTag,
+            "a repository that cuts releases still waits for one"
+        )
+    }
 }

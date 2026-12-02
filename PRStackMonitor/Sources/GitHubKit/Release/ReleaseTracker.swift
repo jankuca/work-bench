@@ -18,6 +18,14 @@ public struct ReleaseTrackerResult: Equatable, Sendable {
     /// `owner/name`. A repository whose tags could not be read completely is left out, so
     /// its snoozes neither take a baseline nor wake on a partial list.
     public var latestReleases: [String: ReleaseMark]
+    /// Repositories whose **complete** tag list has nothing matching their pattern: they cut
+    /// no releases, so their merges are finished when they land rather than waiting for a tag.
+    /// A truncated or failed read is in neither this set nor the next.
+    public var repositoriesWithoutReleases: Set<String>
+    /// Repositories whose complete tag list has at least one match. Reported so a repository
+    /// that cuts its first release — or whose pattern was fixed in Settings — goes back to
+    /// having its merges tracked.
+    public var repositoriesWithReleases: Set<String>
     /// How many `compare` requests this poll actually spent.
     public var comparisonsMade: Int
     /// GraphQL points spent reading tags.
@@ -30,6 +38,8 @@ public struct ReleaseTrackerResult: Equatable, Sendable {
         bindings: [PRID: String] = [:],
         comparisons: [PRID: Set<String>] = [:],
         latestReleases: [String: ReleaseMark] = [:],
+        repositoriesWithoutReleases: Set<String> = [],
+        repositoriesWithReleases: Set<String> = [],
         comparisonsMade: Int = 0,
         pointsSpent: Int = 0,
         rateLimit: RateLimit? = nil,
@@ -39,6 +49,8 @@ public struct ReleaseTrackerResult: Equatable, Sendable {
         self.bindings = bindings
         self.comparisons = comparisons
         self.latestReleases = latestReleases
+        self.repositoriesWithoutReleases = repositoriesWithoutReleases
+        self.repositoriesWithReleases = repositoriesWithReleases
         self.comparisonsMade = comparisonsMade
         self.pointsSpent = pointsSpent
         self.rateLimit = rateLimit
@@ -49,7 +61,9 @@ public struct ReleaseTrackerResult: Equatable, Sendable {
     public static let empty = ReleaseTrackerResult()
 
     public var isEmpty: Bool {
-        bindings.isEmpty && comparisons.isEmpty && latestReleases.isEmpty && warnings.isEmpty
+        bindings.isEmpty && comparisons.isEmpty && latestReleases.isEmpty
+            && repositoriesWithoutReleases.isEmpty && repositoriesWithReleases.isEmpty
+            && warnings.isEmpty
     }
 }
 
@@ -93,6 +107,8 @@ extension ReleaseTrackerResult {
         bindings.merge(other.bindings) { first, _ in first }
         comparisons.merge(other.comparisons) { $0.union($1) }
         latestReleases.merge(other.latestReleases) { _, last in last }
+        repositoriesWithoutReleases.formUnion(other.repositoriesWithoutReleases)
+        repositoriesWithReleases.formUnion(other.repositoriesWithReleases)
         comparisonsMade += other.comparisonsMade
         pointsSpent += other.pointsSpent
         rateLimit = other.rateLimit ?? rateLimit
@@ -116,5 +132,9 @@ extension LocalState {
             for tag in tags { recordComparison(id, against: tag) }
         }
         observeReleases(result.latestReleases)
+        noteReleaseHistory(
+            withoutReleases: result.repositoriesWithoutReleases,
+            withReleases: result.repositoriesWithReleases
+        )
     }
 }

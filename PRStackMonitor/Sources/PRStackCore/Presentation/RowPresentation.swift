@@ -489,7 +489,8 @@ public struct RowPresentation: Equatable, Sendable {
             return "released in \(tag)"
         case .mergedUntracked:
             // Names the branch rather than claiming a release. Nothing has been shown to
-            // contain this merge; what is known is where it went.
+            // contain this merge; what is known is where it went. A merge in a repository
+            // with no releases has nowhere further to go, so it reads as plain `merged`.
             guard case .mergedIntoBranch(let branch) = row.releaseStage else { return "merged" }
             return "merged into \(branch)"
         case .merged:
@@ -580,7 +581,7 @@ public struct RowPresentation: Equatable, Sendable {
         // The change merged, and then stopped. Nothing shipped and nothing failed a
         // deploy, so the third segment stays empty rather than turning red — PRD §10 is
         // explicit that an untagged merge is quiet by design, not an error.
-        case .mergedIntoAbandonedPullRequest, .mergedIntoBranch:
+        case .mergedIntoAbandonedPullRequest, .mergedIntoBranch, .mergedWithoutReleases:
             merged = .passing
             released = .empty
         case .released:

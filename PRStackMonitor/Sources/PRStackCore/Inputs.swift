@@ -208,6 +208,21 @@ public struct LocalState: Equatable, Sendable {
     /// pull request that has already merged, so re-asking GitHub for it on every launch
     /// would spend a request to learn something that cannot have changed.
     public var mergeAnchors: [PRID: MergeAnchor]
+    /// Repositories, as `owner/name`, whose complete tag list has nothing matching their
+    /// pattern — repositories that do not cut releases.
+    ///
+    /// A merge in one of these is finished the moment it lands (``ReleaseStage/mergedWithoutReleases``)
+    /// and is never recorded as waiting for a tag. That second half is the one that costs:
+    /// an unbound merge drags the closed search's lower bound back to its merge date and
+    /// holds the app at the awaiting-release cadence, and in a repository that will never
+    /// tag one it would do both forever — months of closed pull requests re-paged on every
+    /// sweep, at the shortest interval the table has.
+    ///
+    /// Persisted rather than re-learned per launch, so the first poll after a relaunch does
+    /// not re-record every merge in the window and send the search back to the oldest one.
+    /// A repository leaves the set as soon as a complete tag list for it has a match — a
+    /// first release, or a pattern changed in Settings (``noteReleaseHistory(withoutReleases:withReleases:)``).
+    public var repositoriesWithoutReleases: Set<String>
     /// The rows the panel last drew, in the order the next poll should refresh them.
     ///
     /// The one entry here that is not the user's own doing, and the only one that is a
@@ -229,6 +244,7 @@ public struct LocalState: Equatable, Sendable {
         releaseBindings: [PRID: String] = [:],
         unboundMerges: [PRID: UnboundMerge] = [:],
         mergeAnchors: [PRID: MergeAnchor] = [:],
+        repositoriesWithoutReleases: Set<String> = [],
         displayed: [PRID] = []
     ) {
         self.dismissed = dismissed
@@ -238,6 +254,7 @@ public struct LocalState: Equatable, Sendable {
         self.releaseBindings = releaseBindings
         self.unboundMerges = unboundMerges
         self.mergeAnchors = mergeAnchors
+        self.repositoriesWithoutReleases = repositoriesWithoutReleases
         self.displayed = displayed
     }
 
@@ -325,6 +342,10 @@ public struct LocalState: Equatable, Sendable {
                   // A dismissed row is suppressed forever, so binding it to a tag would
                   // spend comparisons on something that can never appear again.
                   !dismissed.contains(pullRequest.id),
+                  // A repository with no releases has no tag for this merge to wait for,
+                  // and a record of it would drag the closed search back to its merge date
+                  // for as long as the row is in the window.
+                  cutsReleases(pullRequest.repo),
                   // The chain this merge sits in has finished without a release — it was
                   // abandoned, or it landed somewhere untrackable and spent its allowance.
                   // Re-recording it here is what would otherwise undo that on the next poll.
@@ -540,6 +561,32 @@ public struct LocalState: Equatable, Sendable {
         return false
     }
 
+    /// Whether merges in `repository` wait for a release. True until a complete tag list
+    /// has shown otherwise, so a repository the tracker has not looked at yet is treated
+    /// exactly as every repository was before this existed.
+    public func cutsReleases(_ repository: String) -> Bool {
+        !repositoriesWithoutReleases.contains(repository)
+    }
+
+    /// Records what complete tag lists said about which repositories cut releases.
+    ///
+    /// A repository going without releases takes its unbound merges with it: they are what
+    /// hold the closed search's window open and the cadence short, and there is no tag
+    /// coming for any of them. ``recordMerges(from:)`` will not put them back while the
+    /// repository stays in the set.
+    ///
+    /// `withReleases` wins over `withoutReleases` for a repository named in both. Nothing in
+    /// one poll should say both, but if two reads disagreed, the one that found a release is
+    /// the one whose mistake costs only a little: a merge recorded that did not need to be,
+    /// rather than a release missed.
+    public mutating func noteReleaseHistory(withoutReleases: Set<String>, withReleases: Set<String>) {
+        let gained = withoutReleases.subtracting(withReleases)
+        repositoriesWithoutReleases.formUnion(gained)
+        repositoriesWithoutReleases.subtract(withReleases)
+        guard !gained.isEmpty else { return }
+        unboundMerges = unboundMerges.filter { !gained.contains($0.key.repo) }
+    }
+
     /// The oldest merge still waiting for a tag, which is the merged query's lower bound.
     /// `nil` when nothing is waiting, and the caller falls back to its cold-start window.
     public var oldestUnboundMergeAt: Date? {
@@ -559,6 +606,7 @@ extension LocalState: Codable {
         case releaseBindings
         case unboundMerges
         case mergeAnchors
+        case repositoriesWithoutReleases
         case displayed
     }
 
@@ -591,6 +639,10 @@ extension LocalState: Codable {
         // is exactly right for one: nothing has been resolved, so every nested merge is
         // asked about once and then settles.
         let anchors = try container.decodeIfPresent([String: MergeAnchor].self, forKey: .mergeAnchors) ?? [:]
+        // Absent from every file written before repositories without releases were told
+        // apart. Empty is right for one: every repository is assumed to cut releases until
+        // the tracker reads its tags, which it does on the first poll with a merge to place.
+        let withoutReleases = try container.decodeIfPresent([String].self, forKey: .repositoriesWithoutReleases) ?? []
         // Absent from every file written before the priority refresh existed, and from a
         // file written by a launch that never completed a poll. Both mean the same thing:
         // the first poll of this launch has nothing to refresh ahead of its search and is
@@ -604,6 +656,7 @@ extension LocalState: Codable {
             releaseBindings: LocalState.rekey(bindings) { $0 },
             unboundMerges: LocalState.rekey(merges) { $0 },
             mergeAnchors: LocalState.rekey(anchors) { $0 },
+            repositoriesWithoutReleases: Set(withoutReleases),
             displayed: displayed.compactMap(PRID.init(rawValue:))
         )
     }
@@ -624,6 +677,8 @@ extension LocalState: Codable {
         try container.encode(LocalState.stringKeyed(releaseBindings) { $0 }, forKey: .releaseBindings)
         try container.encode(LocalState.stringKeyed(unboundMerges) { $0 }, forKey: .unboundMerges)
         try container.encode(LocalState.stringKeyed(mergeAnchors) { $0 }, forKey: .mergeAnchors)
+        // Sorted, like `dismissed`, so the file is stable from one write to the next.
+        try container.encode(repositoriesWithoutReleases.sorted(), forKey: .repositoriesWithoutReleases)
         // Not sorted, unlike `dismissed`: this list *is* an order — the order the next poll
         // refreshes in — and sorting it would throw away the only thing it says.
         try container.encode(displayed.map(\.rawValue), forKey: .displayed)

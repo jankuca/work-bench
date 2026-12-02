@@ -199,6 +199,13 @@ public enum ReleaseStage: Hashable, Sendable {
     /// rather than left asking. It is still compared against new tags, under a cap: an
     /// integration branch merged into trunk with a merge commit does carry the work there.
     case mergedIntoBranch(String)
+    /// Merged to trunk in a repository that cuts no releases — none of its tags match its
+    /// pattern.
+    ///
+    /// Finished, not waiting. There is no release for it to wait for, so the merge is the
+    /// end of the road and the row belongs in Done, where it stays until the closed
+    /// search's window moves past it like any other finished row.
+    case mergedWithoutReleases
     /// Reserved — not produced in v1.
     case deploying(tag: String)
     /// Reserved — not produced in v1.
@@ -214,6 +221,7 @@ public enum ReleaseStage: Hashable, Sendable {
         case .mergedIntoAbandonedPullRequest(let parent):
             return "mergedIntoAbandonedPullRequest:\(parent.rawValue)"
         case .mergedIntoBranch(let branch): return "mergedIntoBranch:\(branch)"
+        case .mergedWithoutReleases: return "mergedWithoutReleases"
         case .deploying(let tag): return "deploying:\(tag)"
         case .deployFailed(let tag): return "deployFailed:\(tag)"
         }

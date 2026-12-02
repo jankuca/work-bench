@@ -11,7 +11,7 @@ public enum RowStatus: Hashable, Sendable {
     case closed
     case shipped(tag: String)
     /// Merged into a branch whose release cannot be followed — an integration branch no
-    /// pull request owns.
+    /// pull request owns — or into a repository that cuts no releases at all.
     ///
     /// Terminal, and that is the point rather than a convenience. Nothing further will be
     /// learned about it, so leaving it in the live list would recreate exactly the row that
@@ -134,7 +134,10 @@ enum RowStatusResolver {
             // what became of the change. The phrase says which pull request took it down.
             case .mergedIntoAbandonedPullRequest:
                 return .closed
-            case .mergedIntoBranch:
+            // Merged where nothing further can be followed: into an integration branch, or
+            // into the trunk of a repository that cuts no releases. Either way the merge is
+            // the last thing that will happen to the row.
+            case .mergedIntoBranch, .mergedWithoutReleases:
                 return .mergedUntracked
             default:
                 return .merged

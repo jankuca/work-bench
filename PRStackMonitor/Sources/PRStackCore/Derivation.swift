@@ -141,7 +141,9 @@ public enum Derivation {
     ) -> ReleaseStage {
         guard pullRequest.state == .merged else { return .unmerged }
         if let tag = local.releaseBindings[pullRequest.id] { return .released(tag: tag) }
-        guard MergeChain.isNested(pullRequest) else { return .mergedAwaitingTag }
+        guard MergeChain.isNested(pullRequest) else {
+            return local.cutsReleases(pullRequest.repo) ? .mergedAwaitingTag : .mergedWithoutReleases
+        }
         return MergeChain.nestedStage(for: pullRequest, in: branches, local: local)
     }
 
