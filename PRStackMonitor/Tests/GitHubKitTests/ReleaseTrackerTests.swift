@@ -527,4 +527,66 @@ final class ReleaseTrackerTests: XCTestCase {
         }
         return object["variables"] as? [String: Any]
     }
+
+    // MARK: - Repositories without releases
+
+    /// A complete tag list with nothing matching is a repository that cuts no releases, and
+    /// is reported as one so the caller stops recording its merges.
+    func testACompleteTagListWithNoMatchIsARepositoryWithoutReleases() async throws {
+        let transport = ReleaseStubTransport()
+        transport.tagPages = [.json(TagPage.json(tags: []))]
+
+        let result = try await tracker(transport).poll(unbound: unbound(), now: now)
+
+        XCTAssertEqual(result.repositoriesWithoutReleases, [repository])
+        XCTAssertTrue(result.repositoriesWithReleases.isEmpty)
+        XCTAssertTrue(transport.compared.isEmpty)
+    }
+
+    /// Any match at all is a repository that cuts releases — even one older than the merge,
+    /// which is no candidate for it.
+    func testAnyMatchingTagIsARepositoryWithReleases() async throws {
+        let transport = ReleaseStubTransport()
+        transport.tagPages = [
+            .json(TagPage.json(tags: [
+                TagPage.Tag.lightweight("v1.0.0", commit: "c1", date: ReleaseTrackerTests.day(1))
+            ]))
+        ]
+
+        let result = try await tracker(transport).poll(unbound: unbound(), now: now)
+
+        XCTAssertEqual(result.repositoriesWithReleases, [repository])
+        XCTAssertTrue(result.repositoriesWithoutReleases.isEmpty)
+    }
+
+    /// A truncated list says nothing either way: a page that was never read may hold the
+    /// match.
+    func testATruncatedTagListIsNeitherWithNorWithoutReleases() async throws {
+        let transport = ReleaseStubTransport()
+        transport.tagPages = [
+            .json(TagPage.json(tags: [], hasNextPage: true, endCursor: "PAGE2"))
+        ]
+
+        let result = try await tracker(transport, tagPageCap: 1).poll(unbound: unbound(), now: now)
+
+        XCTAssertTrue(result.repositoriesWithoutReleases.isEmpty)
+        XCTAssertTrue(result.repositoriesWithReleases.isEmpty)
+    }
+
+    /// The release watch reads the same list and reports the same finding — which is how a
+    /// repository known to cut no releases is seen cutting its first.
+    func testLatestReleasesReportsWhetherARepositoryCutsReleases() async throws {
+        let transport = ReleaseStubTransport()
+        transport.tagPages = [
+            .json(TagPage.json(tags: [])),
+            .json(TagPage.json(tags: [
+                TagPage.Tag.lightweight("v0.1.0", commit: "c1", date: ReleaseTrackerTests.day(7))
+            ]))
+        ]
+
+        let result = try await tracker(transport).latestReleases(in: ["acme/billing", "acme/tools"])
+
+        XCTAssertEqual(result.repositoriesWithoutReleases, ["acme/billing"])
+        XCTAssertEqual(result.repositoriesWithReleases, ["acme/tools"])
+    }
 }

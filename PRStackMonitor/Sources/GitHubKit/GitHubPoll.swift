@@ -247,7 +247,19 @@ public struct GitHubPoll {
                 // The repositories a `next release` snooze is waiting on. Read on every
                 // poll while one is, since a release being cut is exactly the change
                 // nothing else here would notice.
-                let watched = local.releaseWatchRepositories
+                //
+                // With them, the repositories known to cut no releases that have a merge
+                // in this poll. Their merges are never recorded, so the comparisons above
+                // never read their tags — and without this, a first release (or a pattern
+                // fixed in Settings) would go unnoticed for good. Only while one of their
+                // merges is in the window: with none, there is nothing a release could
+                // change.
+                let releaseless = Set(
+                    pullRequests
+                        .filter { $0.state == .merged && !local.cutsReleases($0.repo) }
+                        .map(\.repo)
+                )
+                let watched = local.releaseWatchRepositories.union(releaseless)
                 if !watched.isEmpty {
                     release.merge(try await tracker.latestReleases(in: watched))
                 }
@@ -407,6 +419,10 @@ public struct GitHubPollResult: Equatable, Sendable {
         local.recordMerges(from: pullRequests)
         local.apply(baseBranches)
         local.apply(release)
+        // Again, for a repository this release result just found cutting releases again:
+        // the first pass skipped its merges, and a merge about to leave the closed search's
+        // window would otherwise never be recorded at all. Idempotent for everything else.
+        local.recordMerges(from: pullRequests)
         // Last, so a parent that bound on this very poll takes its whole stack with it.
         local.bindInheritedReleases(from: pullRequests)
     }

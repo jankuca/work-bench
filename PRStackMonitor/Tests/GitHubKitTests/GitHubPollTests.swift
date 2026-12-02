@@ -63,7 +63,13 @@ private final class RecordingTracker: ReleaseTracker {
 
     func latestReleases(in repositories: Set<String>) async throws -> ReleaseTrackerResult {
         watched.append(repositories)
-        return ReleaseTrackerResult(latestReleases: latest.filter { repositories.contains($0.key) })
+        let marks = latest.filter { repositories.contains($0.key) }
+        // The finding the real tracker reports from the same complete list.
+        return ReleaseTrackerResult(
+            latestReleases: marks,
+            repositoriesWithoutReleases: Set(marks.filter { $0.value.count == 0 }.keys),
+            repositoriesWithReleases: Set(marks.filter { $0.value.count > 0 }.keys)
+        )
     }
 }
 
@@ -459,6 +465,43 @@ final class GitHubPollTests: XCTestCase {
                 pointBudget: pointBudget,
                 endpoint: endpoint
             )
+        )
+    }
+
+    // MARK: - Repositories without releases
+
+    /// A repository known to cut no releases never has its merges recorded, so the
+    /// comparisons never read its tags. A merge of its in the window has the poll read them
+    /// anyway, and a first release puts the repository back to being tracked.
+    func testARepositoryWithoutReleasesIsReadAgainWhileItHasAMerge() async throws {
+        let transport = StubTransport(responses: [
+            .json(SearchPage.json(numbers: [], hasNextPage: false, endCursor: nil)),
+            .json(
+                SearchPage.json(
+                    numbers: [9],
+                    hasNextPage: false,
+                    endCursor: nil,
+                    state: "MERGED",
+                    mergedAt: "2026-01-18T10:00:00Z",
+                    mergeCommit: "sha"
+                )
+            )
+        ])
+        let tracker = RecordingTracker()
+        tracker.latest = ["acme/billing": ReleaseMark(tag: "v0.1.0", taggedAt: now, count: 1)]
+        var local = LocalState(repositoriesWithoutReleases: ["acme/billing"])
+
+        let result = try await GitHubPoll(client: client(transport), tracker: tracker)
+            .run(scope: .all, local: local, now: now)
+
+        XCTAssertEqual(tracker.watched, [["acme/billing"]])
+        XCTAssertTrue(tracker.received.isEmpty, "its merge is not waiting for a tag")
+        result.apply(to: &local)
+        XCTAssertTrue(local.repositoriesWithoutReleases.isEmpty, "its first release puts it back")
+        XCTAssertEqual(
+            Set(local.unboundMerges.keys),
+            [PRID(repo: "acme/billing", number: 9)],
+            "and its merge is recorded on the same poll, not the next one"
         )
     }
 }

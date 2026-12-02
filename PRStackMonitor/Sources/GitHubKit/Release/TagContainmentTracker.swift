@@ -133,7 +133,17 @@ public struct TagContainmentTracker: ReleaseTracker {
             // wrong release is not. The page cap is 1,000 matching tags in one repository,
             // which is far past the point where the pattern is wrong, and the warning
             // already says so.
-            guard fetch.isComplete, !fetch.candidates.isEmpty else { continue }
+            guard fetch.isComplete else { continue }
+
+            // A complete list with nothing matching is a repository that does not cut
+            // releases. Its merges are not waiting for anything, and reporting it is what
+            // lets the caller stop recording them — each one would otherwise hold the closed
+            // search's window open at its merge date for good.
+            guard !fetch.candidates.isEmpty else {
+                result.repositoriesWithoutReleases.insert(repository)
+                continue
+            }
+            result.repositoriesWithReleases.insert(repository)
 
             for (id, merge) in merges {
                 if restFloorReached { break repositories }
@@ -264,6 +274,14 @@ public struct TagContainmentTracker: ReleaseTracker {
                     taggedAt: newest?.taggedAt,
                     count: fetch.candidates.count
                 )
+                // The same finding ``poll(unbound:now:)`` reports, from the same complete
+                // list — which is how a repository already known to cut no releases is
+                // noticed cutting its first.
+                if fetch.candidates.isEmpty {
+                    result.repositoriesWithoutReleases.insert(repository)
+                } else {
+                    result.repositoriesWithReleases.insert(repository)
+                }
             }
             // Below the floor the rest waits for the next poll, as the comparisons do.
             if let limit = fetch.rateLimit, limit.isBelowFloor { break }

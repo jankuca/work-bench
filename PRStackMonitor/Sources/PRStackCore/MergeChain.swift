@@ -228,7 +228,13 @@ public enum MergeChain {
             case .merged:
                 // Merged to trunk: the chain ends here, and the parent is waiting for a tag
                 // exactly as this row is. Merged to another branch: keep walking.
-                if parent.mergedIntoDefaultBranch { return .mergedIntoPullRequest(parent.id) }
+                // In a repository with no releases, reaching trunk *is* the end: there is
+                // no tag for the parent to wait for, so there is none for this row either.
+                if parent.mergedIntoDefaultBranch {
+                    return local.cutsReleases(parent.repo)
+                        ? .mergedIntoPullRequest(parent.id)
+                        : .mergedWithoutReleases
+                }
                 current = parent
             }
         }
@@ -251,7 +257,7 @@ public enum MergeChain {
         // what an ordinary merge is waiting for too. The tracker is already comparing
         // against the anchor's commit rather than this row's own.
         case .landed:
-            return .mergedAwaitingTag
+            return local.cutsReleases(pullRequest.repo) ? .mergedAwaitingTag : .mergedWithoutReleases
         case .abandoned(let parent):
             return .mergedIntoAbandonedPullRequest(parent)
         case .untracked(let branch):
@@ -427,7 +433,7 @@ extension MergeChain {
         return unbound.filter { entry in
             guard let pullRequest = byID[entry.key] else { return true }
             switch Derivation.releaseStage(for: pullRequest, in: index, local: local) {
-            case .mergedIntoPullRequest, .mergedIntoAbandonedPullRequest:
+            case .mergedIntoPullRequest, .mergedIntoAbandonedPullRequest, .mergedWithoutReleases:
                 return false
             case .mergedIntoBranch:
                 return entry.value.comparedTags.count < untrackedComparisonCap
