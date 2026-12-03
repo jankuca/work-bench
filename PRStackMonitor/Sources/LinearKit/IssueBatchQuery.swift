@@ -45,7 +45,7 @@ enum IssueBatchQuery {
             // not a guarantee that belongs on the far side of a string interpolation.
             declarations.append("$\(alias): String!")
             variables[alias] = .string(identifier)
-            fields.append("  \(alias): issue(id: $\(alias)) { identifier url project { id name } }")
+            fields.append("  \(alias): issue(id: $\(alias)) { identifier url project { id name } projectMilestone { id name sortOrder } }")
         }
 
         let text = """
@@ -62,11 +62,18 @@ struct IssueDTO: Decodable, Equatable {
     var identifier: String?
     var url: String?
     var project: ProjectDTO?
+    var projectMilestone: MilestoneDTO?
 }
 
 struct ProjectDTO: Decodable, Equatable {
     var id: String?
     var name: String?
+}
+
+struct MilestoneDTO: Decodable, Equatable {
+    var id: String?
+    var name: String?
+    var sortOrder: Double?
 }
 
 /// The batch's `data`: alias → issue, with the aliases only known at runtime.

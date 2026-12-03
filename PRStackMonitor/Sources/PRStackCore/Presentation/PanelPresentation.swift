@@ -193,7 +193,12 @@ public struct SectionPresentation: Equatable, Sendable {
     public var isMuted: Bool
     /// `Clear all`, on Done only.
     public var clearAllTitle: String?
+    /// Every row of the section, in order — when it is split, its subsections' rows end to
+    /// end. This is what lookups by id read; the view draws ``subsections`` instead when
+    /// there are any.
     public var rows: [RowPresentation]
+    /// The milestone subheadings, when the section is split. Empty otherwise.
+    public var subsections: [SubsectionPresentation]
 
     public init(
         kind: PanelSection.Kind,
@@ -201,13 +206,33 @@ public struct SectionPresentation: Equatable, Sendable {
         count: Int,
         isMuted: Bool,
         clearAllTitle: String?,
-        rows: [RowPresentation]
+        rows: [RowPresentation],
+        subsections: [SubsectionPresentation] = []
     ) {
         self.kind = kind
         self.heading = heading
         self.count = count
         self.isMuted = isMuted
         self.clearAllTitle = clearAllTitle
+        self.rows = rows
+        self.subsections = subsections
+    }
+}
+
+/// A milestone subheading inside a project section, and the rows under it.
+public struct SubsectionPresentation: Equatable, Sendable {
+    public var kind: PanelSubsection.Kind
+    /// The milestone's name, or `No milestone`.
+    public var heading: String
+    /// Pull requests, like the section's own count — not rows, which a collapsed stack
+    /// makes fewer.
+    public var count: Int
+    public var rows: [RowPresentation]
+
+    public init(kind: PanelSubsection.Kind, heading: String, count: Int, rows: [RowPresentation]) {
+        self.kind = kind
+        self.heading = heading
+        self.count = count
         self.rows = rows
     }
 }
@@ -402,30 +427,45 @@ public struct PanelPresentation: Equatable, Sendable {
         syncProgress: SyncProgress? = nil
     ) -> PanelPresentation {
         let targets = snoozeTargets(in: model)
+        // Collapsing runs per subsection rather than over the section's whole list: a run
+        // never crosses a subheading, and folding across one would draw a layer under the
+        // wrong milestone.
+        let present: ([PanelRow]) -> [RowPresentation] = { rows in
+            collapsingSnoozedLayers(rows).map { segment in
+                if segment.count == 1 {
+                    let row = segment[0]
+                    var presented = RowPresentation.make(row: row, showsRepoName: model.showsRepoNames, now: now)
+                    if presented.supports(.snooze) {
+                        presented.snoozeTargets = targets(row)
+                    }
+                    return presented
+                }
+                // Snoozing a collapsed row snoozes every member, so none of them is a
+                // target: a layer cannot wait on itself, and waiting on its neighbour in
+                // the same row would be a snooze the row could never show.
+                var presented = RowPresentation.collapsed(segment, showsRepoName: model.showsRepoNames, now: now)
+                let members = Set(presented.memberIDs)
+                presented.snoozeTargets = targets(segment[segment.count - 1]).filter { !members.contains($0.id) }
+                return presented
+            }
+        }
         let sections = model.sections.map { section in
-            SectionPresentation(
+            let subsections = section.subsections.map { subsection in
+                SubsectionPresentation(
+                    kind: subsection.kind,
+                    heading: heading(for: subsection.kind),
+                    count: subsection.rows.count,
+                    rows: present(subsection.rows)
+                )
+            }
+            return SectionPresentation(
                 kind: section.kind,
-                heading: heading(for: section.kind),
+                heading: heading(for: section.kind, milestone: section.milestone),
                 count: section.rows.count,
                 isMuted: section.kind == .done,
                 clearAllTitle: section.kind == .done ? "Clear all" : nil,
-                rows: collapsingSnoozedLayers(section.rows).map { segment in
-                    if segment.count == 1 {
-                        let row = segment[0]
-                        var presented = RowPresentation.make(row: row, showsRepoName: model.showsRepoNames, now: now)
-                        if presented.supports(.snooze) {
-                            presented.snoozeTargets = targets(row)
-                        }
-                        return presented
-                    }
-                    // Snoozing a collapsed row snoozes every member, so none of them is a
-                    // target: a layer cannot wait on itself, and waiting on its neighbour in
-                    // the same row would be a snooze the row could never show.
-                    var presented = RowPresentation.collapsed(segment, showsRepoName: model.showsRepoNames, now: now)
-                    let members = Set(presented.memberIDs)
-                    presented.snoozeTargets = targets(segment[segment.count - 1]).filter { !members.contains($0.id) }
-                    return presented
-                }
+                rows: subsections.isEmpty ? present(section.rows) : subsections.flatMap(\.rows),
+                subsections: subsections
             )
         }
 
@@ -660,11 +700,22 @@ public struct PanelPresentation: Equatable, Sendable {
         return parts.joined(separator: " · ")
     }
 
-    private static func heading(for kind: PanelSection.Kind) -> String {
+    /// The project's name, or `Project / Milestone` when every row is in that one
+    /// milestone.
+    private static func heading(for kind: PanelSection.Kind, milestone: MilestoneRef?) -> String {
         switch kind {
-        case .project(_, let name): return name
+        case .project(_, let name):
+            guard let milestone else { return name }
+            return "\(name) / \(milestone.name)"
         case .other: return "Other"
         case .done: return "Done"
+        }
+    }
+
+    private static func heading(for kind: PanelSubsection.Kind) -> String {
+        switch kind {
+        case .milestone(let milestone): return milestone.name
+        case .noMilestone: return "No milestone"
         }
     }
 

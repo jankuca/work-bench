@@ -137,6 +137,35 @@ struct SectionHeaderView: View {
     }
 }
 
+/// A milestone (or `No milestone`) inside a split project section, and its count.
+///
+/// One step down from ``SectionHeaderView`` in size, weight and colour, and still no status
+/// colour: it is a grouping, not a state. Sits tighter to its rows than a section heading
+/// does, so it reads as part of the project above rather than as a heading of its own.
+struct SubsectionHeaderView: View {
+    var subsection: SubsectionPresentation
+    var isFirst: Bool
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            Text(subsection.heading)
+                .font(Tokens.text(Tokens.Subsection.headingSize, Tokens.Subsection.headingWeight))
+                .foregroundStyle(Tokens.textSecondary.color)
+                .lineLimit(1)
+                .truncationMode(.tail)
+            Text("\(subsection.count)")
+                .font(Tokens.text(Tokens.Subsection.countSize))
+                .foregroundStyle(Tokens.sectionCount.color)
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, Tokens.Subsection.horizontalPadding)
+        .padding(.top, isFirst ? Tokens.Subsection.firstTopPadding : Tokens.Subsection.topPadding)
+        .padding(.bottom, Tokens.Subsection.bottomPadding)
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}
+
 /// Sync dot, `synced 34s ago`, `Mark all read`, `Settings`.
 ///
 /// The dot-and-label is a control, not just a readout: clicking it opens a popover of the

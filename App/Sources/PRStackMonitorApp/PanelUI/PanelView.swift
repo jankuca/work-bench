@@ -115,12 +115,26 @@ struct PanelView: View {
             isFirst: isFirst,
             onClearAll: { controller.clearDone() }
         )
+        if section.subsections.isEmpty {
+            rows(section.rows)
+        } else {
+            // Keyed by position, like the sections above: a subsection has no id of its own
+            // beyond its milestone, and the rows inside are keyed by `PRID` either way.
+            ForEach(Array(section.subsections.enumerated()), id: \.offset) { item in
+                SubsectionHeaderView(subsection: item.element, isFirst: item.offset == 0)
+                rows(item.element.rows)
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func rows(_ rows: [RowPresentation]) -> some View {
         // Keyed by `PRID`, not by position. With the offset as identity SwiftUI reuses the
         // view at each index for whatever row lands there, so a poll that inserts or
         // removes one moves every row below it into a neighbour's view — and the hover
         // highlight, which is now also the keyboard's target, would stay where the pointer
         // is not.
-        ForEach(section.rows, id: \.id) { row in
+        ForEach(rows, id: \.id) { row in
             PRRowView(
                 row: row,
                 isHovered: controller.hovered == row.id,

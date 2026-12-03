@@ -25,9 +25,20 @@ public enum PanelPresentationReport {
         case .sections(let sections):
             for section in sections {
                 lines.append(render(section))
-                for row in section.rows {
-                    lines.append("  " + render(row))
-                    lines.append("    meta " + row.meta.map(render).joined(separator: " "))
+                if section.subsections.isEmpty {
+                    for row in section.rows {
+                        lines.append("  " + render(row))
+                        lines.append("    meta " + row.meta.map(render).joined(separator: " "))
+                    }
+                }
+                // Split sections indent their rows one level further, so the goldens of
+                // every section that is not split are untouched by subsections existing.
+                for subsection in section.subsections {
+                    lines.append("  subsection heading=\(quoted(subsection.heading)) count=\(subsection.count)")
+                    for row in subsection.rows {
+                        lines.append("    " + render(row))
+                        lines.append("      meta " + row.meta.map(render).joined(separator: " "))
+                    }
                 }
             }
         case .allClear(let message):

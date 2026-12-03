@@ -160,7 +160,10 @@ public enum Derivation {
         }
 
         var sections = buckets.map { bucket in
-            PanelSection(kind: bucket.key, rows: order(rows: bucket.value, layout: layout))
+            splitByMilestone(
+                PanelSection(kind: bucket.key, rows: order(rows: bucket.value, layout: layout)),
+                byID: byID
+            )
         }
 
         sections.sort(by: sectionPrecedes)
@@ -175,6 +178,60 @@ public enum Derivation {
         let source = row.stackRoot.flatMap { byID[$0] } ?? row.pullRequest
         guard let issue = source.primaryIssue, let projectID = issue.projectID else { return .other }
         return .project(id: projectID, name: issue.projectName ?? projectID)
+    }
+
+    /// A row's milestone, taken from the same pull request its section was: a stack group
+    /// follows its root here too, so a run can no more straddle two subheadings than two
+    /// headings.
+    private static func milestone(for row: PanelRow, byID: [PRID: PullRequest]) -> MilestoneRef? {
+        let source = row.stackRoot.flatMap { byID[$0] } ?? row.pullRequest
+        guard let issue = source.primaryIssue, issue.hasProject else { return nil }
+        return issue.milestone
+    }
+
+    /// Splits a project section by milestone, or names its one milestone in the heading.
+    ///
+    /// - No row in a milestone: the section is left as it is.
+    /// - Every row in the same milestone: ``PanelSection/milestone`` is set and nothing is
+    ///   split — one subheading under the heading would only repeat it.
+    /// - Anything else: one subsection per milestone, in Linear's order, then
+    ///   `No milestone` for the rows in none.
+    ///
+    /// The rows keep the order ``order(rows:layout:)`` gave them within each subsection.
+    /// Milestones are keyed by id; when two rows disagree about a milestone's name or
+    /// position — one answer cached a day longer than the other — the first row wins, the
+    /// same rule the project heading follows.
+    private static func splitByMilestone(_ section: PanelSection, byID: [PRID: PullRequest]) -> PanelSection {
+        guard case .project = section.kind else { return section }
+
+        var milestones: [MilestoneRef] = []
+        var rowsByMilestone: [String: [PanelRow]] = [:]
+        var unassigned: [PanelRow] = []
+        for row in section.rows {
+            guard let milestone = milestone(for: row, byID: byID) else {
+                unassigned.append(row)
+                continue
+            }
+            if rowsByMilestone[milestone.id] == nil { milestones.append(milestone) }
+            rowsByMilestone[milestone.id, default: []].append(row)
+        }
+
+        if milestones.isEmpty { return section }
+        if milestones.count == 1 && unassigned.isEmpty {
+            return PanelSection(kind: section.kind, rows: section.rows, milestone: milestones[0])
+        }
+
+        var subsections = milestones
+            .sorted(by: MilestoneRef.linearOrder)
+            .map { PanelSubsection(kind: .milestone($0), rows: rowsByMilestone[$0.id] ?? []) }
+        if !unassigned.isEmpty {
+            subsections.append(PanelSubsection(kind: .noMilestone, rows: unassigned))
+        }
+        return PanelSection(
+            kind: section.kind,
+            rows: subsections.flatMap(\.rows),
+            subsections: subsections
+        )
     }
 
     /// Within a section: stack groups first, ordered by their root pull request number

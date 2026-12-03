@@ -115,7 +115,8 @@ extension CheckRollup: Codable {
 /// A Linear issue linked from a pull request, already resolved to its project.
 ///
 /// `LinearKit` produces these at M5; `PRStackCore` only consumes them, and cares about
-/// exactly two things: the order they arrive in, and whether each one has a project.
+/// exactly three things: the order they arrive in, whether each one has a project, and
+/// which of that project's milestones it sits in.
 public struct IssueRef: Hashable, Sendable {
     /// The human-readable identifier, e.g. `BIL-312`. Kept in full throughout — never
     /// split into team key and number, which is what makes cross-team number collisions
@@ -124,12 +125,22 @@ public struct IssueRef: Hashable, Sendable {
     public var url: URL
     public var projectID: String?
     public var projectName: String?
+    /// The project milestone the issue is in, when it is in one. Only meaningful alongside
+    /// a project: a milestone belongs to exactly one project.
+    public var milestone: MilestoneRef?
 
-    public init(identifier: String, url: URL? = nil, projectID: String? = nil, projectName: String? = nil) {
+    public init(
+        identifier: String,
+        url: URL? = nil,
+        projectID: String? = nil,
+        projectName: String? = nil,
+        milestone: MilestoneRef? = nil
+    ) {
         self.identifier = identifier
         self.url = url ?? IssueRef.defaultURL(for: identifier)
         self.projectID = projectID
         self.projectName = projectName
+        self.milestone = milestone
     }
 
     public var hasProject: Bool { projectID != nil }
@@ -139,12 +150,43 @@ public struct IssueRef: Hashable, Sendable {
     }
 }
 
+/// A Linear project milestone, as far as the panel needs one: enough to name a heading and
+/// to put the headings of one project in the order Linear shows them.
+public struct MilestoneRef: Hashable, Sendable, Codable {
+    public var id: String
+    public var name: String
+    /// Linear's own position for the milestone within its project. Ascending is the order
+    /// the project page lists them in. Optional because a cache written before milestones
+    /// were fetched, or a fixture, may not carry one; those sort after the ones that do.
+    public var sortOrder: Double?
+
+    public init(id: String, name: String, sortOrder: Double? = nil) {
+        self.id = id
+        self.name = name
+        self.sortOrder = sortOrder
+    }
+
+    /// Linear's order: by `sortOrder`, then by name, then by id, so two milestones can
+    /// never compare equal and the headings cannot swap between derivations.
+    public static func linearOrder(_ lhs: MilestoneRef, _ rhs: MilestoneRef) -> Bool {
+        switch (lhs.sortOrder, rhs.sortOrder) {
+        case let (left?, right?) where left != right: return left < right
+        case (.some, nil): return true
+        case (nil, .some): return false
+        default: break
+        }
+        if lhs.name != rhs.name { return lhs.name < rhs.name }
+        return lhs.id < rhs.id
+    }
+}
+
 extension IssueRef: Codable {
     private enum CodingKeys: String, CodingKey {
         case identifier
         case url
         case projectID = "projectId"
         case projectName
+        case milestone
     }
 
     public init(from decoder: any Decoder) throws {
@@ -153,7 +195,8 @@ extension IssueRef: Codable {
             identifier: try container.decode(String.self, forKey: .identifier),
             url: try container.decodeIfPresent(URL.self, forKey: .url),
             projectID: try container.decodeIfPresent(String.self, forKey: .projectID),
-            projectName: try container.decodeIfPresent(String.self, forKey: .projectName)
+            projectName: try container.decodeIfPresent(String.self, forKey: .projectName),
+            milestone: try container.decodeIfPresent(MilestoneRef.self, forKey: .milestone)
         )
     }
 }

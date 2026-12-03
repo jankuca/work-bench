@@ -78,6 +78,30 @@ final class LinearProjectCacheTests: XCTestCase {
         XCTAssertNotNil(restored.entry(for: "UTF-8"))
     }
 
+    /// A version 1 cache predates milestones. Its answers still place every row under its
+    /// project — a launch while Linear is down must not empty the headings out — but every
+    /// entry is due, so the next poll re-asks and the milestones arrive with it.
+    func testAVersionOneCacheIsKeptButEveryEntryIsStale() throws {
+        let data = Data(
+            #"{"version": 1, "entries": {"BIL-312": {"issue": {"identifier": "BIL-312", "projectId": "proj-billing", "projectName": "Billing"}, "refreshedAt": 0}}}"#.utf8
+        )
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .secondsSince1970
+        let restored = try decoder.decode(LinearProjectCache.self, from: data)
+        XCTAssertEqual(restored.issue(for: "BIL-312")?.projectName, "Billing")
+        XCTAssertFalse(restored.isFresh("BIL-312", now: now))
+        XCTAssertEqual(restored.staleOrMissing(among: ["BIL-312"], now: now), ["BIL-312"])
+    }
+
+    func testAMilestoneRoundTrips() throws {
+        var issue = billing
+        issue.milestone = MilestoneRef(id: "ms-beta", name: "Beta", sortOrder: 2)
+        var cache = LinearProjectCache.empty
+        cache.record(issue, for: "BIL-312", at: now)
+        let restored = try JSONDecoder().decode(LinearProjectCache.self, from: try JSONEncoder().encode(cache))
+        XCTAssertEqual(restored.issue(for: "BIL-312")?.milestone, issue.milestone)
+    }
+
     /// A cache written by a future version is discarded, not thrown on. It holds nothing
     /// the user typed and nothing that cannot be fetched again, so the worst an unreadable
     /// one costs is a poll's worth of requests.

@@ -1,0 +1,11 @@
+panel repoNames=false ready=0 attention=0 unread=5 open=5 draft=0 shipping=0
+section kind=project id=proj-platform name=Platform
+  subsection kind=milestone milestone=ms-plt-preview milestoneName=Preview milestoneOrder=1.0
+    row id=acme/billing#1420 status=inReview attention=false suppressed=false unread=true spine=none run=- group=- issue=PLT-1420 extra=0
+  subsection kind=milestone milestone=ms-plt-alpha milestoneName=Alpha milestoneOrder=2.0
+    row id=acme/billing#1401 status=blocked:acme/billing#1400 attention=false suppressed=false unread=true spine=top run=acme/billing#1400 group=acme/billing#1400 issue=PLT-1401 extra=0
+    row id=acme/billing#1400 status=inReview attention=false suppressed=false unread=true spine=base run=acme/billing#1400 group=acme/billing#1400 issue=PLT-1400 extra=0
+  subsection kind=milestone milestone=ms-plt-ga milestoneName=GA milestoneOrder=3.0
+    row id=acme/billing#1410 status=inReview attention=false suppressed=false unread=true spine=none run=- group=- issue=PLT-1410 extra=0
+  subsection kind=noMilestone
+    row id=acme/billing#1430 status=inReview attention=false suppressed=false unread=true spine=none run=- group=- issue=PLT-1430 extra=0

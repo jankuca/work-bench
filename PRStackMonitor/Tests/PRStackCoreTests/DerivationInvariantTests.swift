@@ -82,6 +82,50 @@ final class DerivationInvariantTests: XCTestCase {
         }
     }
 
+    /// A split section is its subsections end to end, and only a project section with
+    /// rows in at least one milestone is ever split or named after a milestone.
+    func testMilestoneSubsectionsAreWellFormed() throws {
+        for name in Fixtures.allNames {
+            let model = try Fixtures.derive(name)
+            for section in model.sections {
+                guard case .project = section.kind else {
+                    XCTAssertNil(section.milestone, "\(name): \(section.kind) names a milestone")
+                    XCTAssertTrue(section.subsections.isEmpty, "\(name): \(section.kind) is split")
+                    continue
+                }
+                XCTAssertFalse(
+                    section.milestone != nil && !section.subsections.isEmpty,
+                    "\(name): a section is either named after one milestone or split, never both"
+                )
+                guard !section.subsections.isEmpty else { continue }
+                XCTAssertEqual(
+                    section.rows.map(\.id),
+                    section.subsections.flatMap(\.rows).map(\.id),
+                    "\(name): subsections must hold exactly the section's rows, in order"
+                )
+                XCTAssertFalse(section.subsections.contains { $0.rows.isEmpty }, "\(name): an empty subsection")
+                // One subheading under a heading only repeats it: split means two or more.
+                XCTAssertGreaterThan(section.subsections.count, 1, "\(name): a section split into one")
+                let noMilestone = section.subsections.filter { $0.kind == .noMilestone }
+                XCTAssertLessThanOrEqual(noMilestone.count, 1, name)
+                if !noMilestone.isEmpty {
+                    XCTAssertEqual(section.subsections.last?.kind, .noMilestone, "\(name): No milestone comes last")
+                }
+
+                // A stack group cannot straddle two subheadings any more than two headings.
+                var subsectionOfRoot: [PRID: Int] = [:]
+                for (index, subsection) in section.subsections.enumerated() {
+                    for row in subsection.rows {
+                        guard let root = row.stackRoot else { continue }
+                        let existing = subsectionOfRoot[root] ?? index
+                        XCTAssertEqual(existing, index, "\(name): group \(root) spans two milestones")
+                        subsectionOfRoot[root] = index
+                    }
+                }
+            }
+        }
+    }
+
     /// Every row in a run of two or more carries a spine position, and exactly one member
     /// is the top and one is the base.
     func testSpinePositionsAreWellFormed() throws {

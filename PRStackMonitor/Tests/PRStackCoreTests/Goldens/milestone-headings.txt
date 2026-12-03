@@ -1,0 +1,12 @@
+panel repoNames=false ready=0 attention=0 unread=6 open=6 draft=0 shipping=0
+section kind=project id=proj-billing name=Billing
+  row id=acme/billing#1301 status=inReview attention=false suppressed=false unread=true spine=none run=- group=- issue=BIL-1301 extra=0
+  row id=acme/billing#1300 status=inReview attention=false suppressed=false unread=true spine=none run=- group=- issue=BIL-1300 extra=0
+section kind=project id=proj-payments name=Payments milestone=ms-pay-beta milestoneName=Beta milestoneOrder=1.0
+  row id=acme/billing#1311 status=inReview attention=false suppressed=false unread=true spine=none run=- group=- issue=PAY-1311 extra=0
+  row id=acme/billing#1310 status=inReview attention=false suppressed=false unread=true spine=none run=- group=- issue=PAY-1310 extra=0
+section kind=project id=proj-search name=Search
+  subsection kind=milestone milestone=ms-search-v2 milestoneName=Search v2 milestoneOrder=3.0
+    row id=acme/billing#1321 status=inReview attention=false suppressed=false unread=true spine=none run=- group=- issue=SRC-1321 extra=0
+  subsection kind=noMilestone
+    row id=acme/billing#1320 status=inReview attention=false suppressed=false unread=true spine=none run=- group=- issue=SRC-1320 extra=0

@@ -1,0 +1,109 @@
+{
+  "comment": "Several milestones in one project. Subheadings follow Linear's milestone order (sortOrder), not the alphabet or activity: Preview, Alpha, GA, then No milestone. The stack takes its base's milestone, so its top layer \u2014 whose own ticket is in GA \u2014 stays under Alpha with the rest of the run.",
+  "now": "2026-01-10T12:00:00Z",
+  "snapshot": {
+    "viewerLogin": "jankuca",
+    "pullRequests": [
+      {
+        "repo": "acme/billing",
+        "number": 1400,
+        "title": "Stack base, Alpha ticket",
+        "headRef": "jk/plt-s1",
+        "baseRef": "main",
+        "state": "open",
+        "updatedAt": "2026-01-09T09:00:00Z",
+        "linearIssues": [
+          {
+            "identifier": "PLT-1400",
+            "projectId": "proj-platform",
+            "projectName": "Platform",
+            "milestone": {
+              "id": "ms-plt-alpha",
+              "name": "Alpha",
+              "sortOrder": 2.0
+            }
+          }
+        ]
+      },
+      {
+        "repo": "acme/billing",
+        "number": 1401,
+        "title": "Stack top, GA ticket",
+        "headRef": "jk/plt-s2",
+        "baseRef": "jk/plt-s1",
+        "state": "open",
+        "updatedAt": "2026-01-09T10:00:00Z",
+        "linearIssues": [
+          {
+            "identifier": "PLT-1401",
+            "projectId": "proj-platform",
+            "projectName": "Platform",
+            "milestone": {
+              "id": "ms-plt-ga",
+              "name": "GA",
+              "sortOrder": 3.0
+            }
+          }
+        ]
+      },
+      {
+        "repo": "acme/billing",
+        "number": 1410,
+        "title": "Loose, GA ticket",
+        "headRef": "jk/plt-1410",
+        "baseRef": "main",
+        "state": "open",
+        "updatedAt": "2026-01-09T11:00:00Z",
+        "linearIssues": [
+          {
+            "identifier": "PLT-1410",
+            "projectId": "proj-platform",
+            "projectName": "Platform",
+            "milestone": {
+              "id": "ms-plt-ga",
+              "name": "GA",
+              "sortOrder": 3.0
+            }
+          }
+        ]
+      },
+      {
+        "repo": "acme/billing",
+        "number": 1420,
+        "title": "Loose, Preview ticket",
+        "headRef": "jk/plt-1420",
+        "baseRef": "main",
+        "state": "open",
+        "updatedAt": "2026-01-09T08:00:00Z",
+        "linearIssues": [
+          {
+            "identifier": "PLT-1420",
+            "projectId": "proj-platform",
+            "projectName": "Platform",
+            "milestone": {
+              "id": "ms-plt-preview",
+              "name": "Preview",
+              "sortOrder": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "repo": "acme/billing",
+        "number": 1430,
+        "title": "Loose, no milestone",
+        "headRef": "jk/plt-1430",
+        "baseRef": "main",
+        "state": "open",
+        "updatedAt": "2026-01-09T12:00:00Z",
+        "linearIssues": [
+          {
+            "identifier": "PLT-1430",
+            "projectId": "proj-platform",
+            "projectName": "Platform"
+          }
+        ]
+      }
+    ]
+  }
+}

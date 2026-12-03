@@ -261,6 +261,18 @@ enum Tokens {
         static let horizontalPadding: CGFloat = 12
     }
 
+    /// A milestone inside a split project section. The first one follows the section
+    /// heading directly, whose own bottom padding already separates the two.
+    enum Subsection {
+        static let headingSize: CGFloat = 11
+        static let headingWeight: Font.Weight = .medium
+        static let countSize: CGFloat = 10.5
+        static let topPadding: CGFloat = 10
+        static let firstTopPadding: CGFloat = 0
+        static let bottomPadding: CGFloat = 4
+        static let horizontalPadding: CGFloat = 12
+    }
+
     // MARK: - Typography
 
     /// No monospaced type anywhere, and tabular figures everywhere a numeral runs
