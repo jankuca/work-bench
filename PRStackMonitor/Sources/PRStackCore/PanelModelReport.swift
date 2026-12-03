@@ -18,9 +18,17 @@ public enum PanelModelReport {
                 + " shipping=\(model.summary.shippingCount)"
         )
         for section in model.sections {
-            lines.append(render(section.kind))
-            for row in section.rows {
-                lines.append("  " + render(row))
+            lines.append(render(section.kind) + (section.milestone.map { " " + render($0) } ?? ""))
+            if section.subsections.isEmpty {
+                for row in section.rows {
+                    lines.append("  " + render(row))
+                }
+            }
+            for subsection in section.subsections {
+                lines.append("  " + render(subsection.kind))
+                for row in subsection.rows {
+                    lines.append("    " + render(row))
+                }
             }
         }
         return lines.joined(separator: "\n") + "\n"
@@ -32,6 +40,18 @@ public enum PanelModelReport {
         case .other: return "section kind=other"
         case .done: return "section kind=done"
         }
+    }
+
+    private static func render(_ kind: PanelSubsection.Kind) -> String {
+        switch kind {
+        case .milestone(let milestone): return "subsection kind=milestone " + render(milestone)
+        case .noMilestone: return "subsection kind=noMilestone"
+        }
+    }
+
+    private static func render(_ milestone: MilestoneRef) -> String {
+        "milestone=\(milestone.id) milestoneName=\(milestone.name)"
+            + " milestoneOrder=\(milestone.sortOrder.map { String($0) } ?? "-")"
     }
 
     private static func render(_ row: PanelRow) -> String {

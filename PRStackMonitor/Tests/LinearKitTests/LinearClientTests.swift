@@ -53,6 +53,34 @@ final class LinearClientTests: XCTestCase {
         XCTAssertEqual(try transport.requestedIdentifiers(0), ["BIL-312", "SRC-97"])
     }
 
+    /// The project milestone travels with the issue, with Linear's `sortOrder` so the panel
+    /// can put a project's milestone subheadings in the order Linear shows them. An issue
+    /// in no milestone answers `null`, and one Linear reports a milestone for without a
+    /// project has nowhere to be placed, so neither carries one.
+    func testReadsTheProjectMilestone() async throws {
+        let transport = StubTransport(responses: [
+            .json(
+                """
+                {"data": {
+                  "a0": {"identifier": "BIL-312", "project": {"id": "proj-billing", "name": "Billing"},
+                         "projectMilestone": {"id": "ms-beta", "name": "Beta", "sortOrder": 2.5}},
+                  "a1": {"identifier": "BIL-313", "project": {"id": "proj-billing", "name": "Billing"},
+                         "projectMilestone": null},
+                  "a2": {"identifier": "BIL-314", "project": null,
+                         "projectMilestone": {"id": "ms-beta", "name": "Beta", "sortOrder": 2.5}}
+                }}
+                """
+            )
+        ])
+
+        let result = try await client(transport).resolve(identifiers: ["BIL-312", "BIL-313", "BIL-314"])
+
+        XCTAssertEqual(result.found["BIL-312"]?.milestone, MilestoneRef(id: "ms-beta", name: "Beta", sortOrder: 2.5))
+        XCTAssertNil(result.found["BIL-313"]?.milestone)
+        XCTAssertNil(result.found["BIL-314"]?.milestone)
+        XCTAssertTrue(try transport.query(0).contains("projectMilestone { id name sortOrder }"))
+    }
+
     /// `linear-cross-team-number-collision` (IMPLEMENTATION_PLAN §2).
     ///
     /// The unsafe form is `issues(filter: { team: { key: { in: [...] } }, number: { in:

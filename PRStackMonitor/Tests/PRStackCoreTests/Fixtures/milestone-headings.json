@@ -1,0 +1,120 @@
+{
+  "comment": "How a project section uses milestones. Billing has none, so it is not split. Every Payments row is in Beta, so the heading names it and nothing is split. Search mixes one milestone with rows in none, so it splits, with No milestone last.",
+  "now": "2026-01-10T12:00:00Z",
+  "snapshot": {
+    "viewerLogin": "jankuca",
+    "pullRequests": [
+      {
+        "repo": "acme/billing",
+        "number": 1300,
+        "title": "Billing, no milestone",
+        "headRef": "jk/bil-1300",
+        "baseRef": "main",
+        "state": "open",
+        "updatedAt": "2026-01-09T12:00:00Z",
+        "linearIssues": [
+          {
+            "identifier": "BIL-1300",
+            "projectId": "proj-billing",
+            "projectName": "Billing"
+          }
+        ]
+      },
+      {
+        "repo": "acme/billing",
+        "number": 1301,
+        "title": "Billing, also no milestone",
+        "headRef": "jk/bil-1301",
+        "baseRef": "main",
+        "state": "open",
+        "updatedAt": "2026-01-09T11:00:00Z",
+        "linearIssues": [
+          {
+            "identifier": "BIL-1301",
+            "projectId": "proj-billing",
+            "projectName": "Billing"
+          }
+        ]
+      },
+      {
+        "repo": "acme/billing",
+        "number": 1310,
+        "title": "Payments, in Beta",
+        "headRef": "jk/pay-1310",
+        "baseRef": "main",
+        "state": "open",
+        "updatedAt": "2026-01-09T10:00:00Z",
+        "linearIssues": [
+          {
+            "identifier": "PAY-1310",
+            "projectId": "proj-payments",
+            "projectName": "Payments",
+            "milestone": {
+              "id": "ms-pay-beta",
+              "name": "Beta",
+              "sortOrder": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "repo": "acme/billing",
+        "number": 1311,
+        "title": "Payments, also in Beta",
+        "headRef": "jk/pay-1311",
+        "baseRef": "main",
+        "state": "open",
+        "updatedAt": "2026-01-09T09:00:00Z",
+        "linearIssues": [
+          {
+            "identifier": "PAY-1311",
+            "projectId": "proj-payments",
+            "projectName": "Payments",
+            "milestone": {
+              "id": "ms-pay-beta",
+              "name": "Beta",
+              "sortOrder": 1.0
+            }
+          }
+        ]
+      },
+      {
+        "repo": "acme/billing",
+        "number": 1320,
+        "title": "Search, no milestone",
+        "headRef": "jk/src-1320",
+        "baseRef": "main",
+        "state": "open",
+        "updatedAt": "2026-01-09T08:00:00Z",
+        "linearIssues": [
+          {
+            "identifier": "SRC-1320",
+            "projectId": "proj-search",
+            "projectName": "Search"
+          }
+        ]
+      },
+      {
+        "repo": "acme/billing",
+        "number": 1321,
+        "title": "Search, in Search v2",
+        "headRef": "jk/src-1321",
+        "baseRef": "main",
+        "state": "open",
+        "updatedAt": "2026-01-09T07:00:00Z",
+        "linearIssues": [
+          {
+            "identifier": "SRC-1321",
+            "projectId": "proj-search",
+            "projectName": "Search",
+            "milestone": {
+              "id": "ms-search-v2",
+              "name": "Search v2",
+              "sortOrder": 3.0
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

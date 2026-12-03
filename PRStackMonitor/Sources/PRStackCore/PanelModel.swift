@@ -80,6 +80,42 @@ public struct PanelSection: Equatable, Sendable {
     }
 
     public var kind: Kind
+    /// Every row, in panel order. When ``subsections`` is not empty this is exactly their
+    /// rows end to end, so everything that only wants the list — counts, lookups, the
+    /// keyboard's order — never has to know the section is split.
+    public var rows: [PanelRow]
+    /// The one milestone every row of a project section sits in, when they all sit in the
+    /// same one. The heading then names it (`Project / Milestone`) instead of splitting the
+    /// section under a single subheading.
+    public var milestone: MilestoneRef?
+    /// The section split by milestone, in Linear's milestone order with `No milestone`
+    /// last. Empty — the section is not split — unless its rows span more than one
+    /// milestone, or some sit in a milestone and some in none. A project none of whose rows
+    /// are in a milestone is never split, and neither is `Other` or `Done`.
+    public var subsections: [PanelSubsection]
+
+    public init(
+        kind: Kind,
+        rows: [PanelRow],
+        milestone: MilestoneRef? = nil,
+        subsections: [PanelSubsection] = []
+    ) {
+        self.kind = kind
+        self.rows = rows
+        self.milestone = milestone
+        self.subsections = subsections
+    }
+}
+
+/// One milestone's rows within a project section.
+public struct PanelSubsection: Equatable, Sendable {
+    public enum Kind: Hashable, Sendable {
+        case milestone(MilestoneRef)
+        /// Rows of a project whose other rows are in milestones, and which are in none.
+        case noMilestone
+    }
+
+    public var kind: Kind
     public var rows: [PanelRow]
 
     public init(kind: Kind, rows: [PanelRow]) {

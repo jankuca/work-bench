@@ -80,7 +80,17 @@ extension LinearProjectCache: Codable {
     /// different writers — see the note in §3.) An unrecognised version is treated as an empty
     /// cache rather than as an error: the worst it costs is one poll's worth of requests,
     /// where throwing would leave the app unable to read its own state file at all.
-    public static let schemaVersion = 1
+    ///
+    /// Version 2 added project milestones to each issue. A version 1 file is still read —
+    /// its answers are as good as they ever were for the project headings — but every entry
+    /// in it comes back stale, so the next poll re-asks for all of them and the milestone
+    /// headings arrive with that poll rather than up to a day later. Discarding the file
+    /// instead would cost the same requests and, on a launch while Linear is unreachable,
+    /// every project heading as well.
+    public static let schemaVersion = 2
+
+    /// Versions whose entries decode as they are but predate a field the panel now reads.
+    static let staleVersions: Set<Int> = [1]
 
     private enum CodingKeys: String, CodingKey {
         case version
@@ -90,11 +100,14 @@ extension LinearProjectCache: Codable {
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let version = try container.decodeIfPresent(Int.self, forKey: .version) ?? LinearProjectCache.schemaVersion
-        guard version == LinearProjectCache.schemaVersion else {
+        let entries = { try container.decodeIfPresent([String: Entry].self, forKey: .entries) ?? [:] }
+        if version == LinearProjectCache.schemaVersion {
+            self.init(entries: try entries())
+        } else if LinearProjectCache.staleVersions.contains(version) {
+            self.init(entries: try entries().mapValues { Entry(issue: $0.issue, refreshedAt: .distantPast) })
+        } else {
             self.init()
-            return
         }
-        self.init(entries: try container.decodeIfPresent([String: Entry].self, forKey: .entries) ?? [:])
     }
 
     public func encode(to encoder: any Encoder) throws {

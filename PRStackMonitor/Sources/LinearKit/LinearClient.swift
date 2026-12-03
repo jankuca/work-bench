@@ -183,8 +183,20 @@ public struct LinearClient {
             identifier: identifier,
             url: issue.url.flatMap(URL.init(string:)),
             projectID: issue.project?.id,
-            projectName: issue.project?.name
+            projectName: issue.project?.name,
+            milestone: milestone(from: issue)
         )
+    }
+
+    /// The issue's project milestone, when it has one *and* a project to hold it. A
+    /// milestone is a part of one project, so a milestone without the project is not
+    /// something the panel can place, and one without an id cannot key a heading.
+    private func milestone(from issue: IssueDTO) -> MilestoneRef? {
+        guard issue.project?.id != nil,
+              let dto = issue.projectMilestone,
+              let id = dto.id, !id.isEmpty else { return nil }
+        let name = dto.name.flatMap { $0.isEmpty ? nil : $0 } ?? id
+        return MilestoneRef(id: id, name: name, sortOrder: dto.sortOrder)
     }
 
     private struct BatchResponse {
