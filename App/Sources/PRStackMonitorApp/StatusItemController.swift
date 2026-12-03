@@ -37,6 +37,9 @@ final class StatusItemController: NSObject {
     /// before it is removed, and every teardown through one place. Removing a token twice
     /// over-releases, and a close and a resign fire for the same user action.
     private var outsideClickMonitor: Any?
+    /// The observers that follow the menu bar icon while the panel is open, live only then.
+    /// See ``startFollowingIcon()``.
+    private var iconObservers: [any NSObjectProtocol] = []
     /// How the panel currently on screen was opened, which is not always what the preference
     /// says *now* — the preference is read once per open and everything about that open then
     /// answers to this.
@@ -144,6 +147,52 @@ final class StatusItemController: NSObject {
             onCancel: { [weak self] in self?.closePanel() }
         )
         startOutsideClickMonitor()
+        startFollowingIcon()
+    }
+
+    /// Keeps the popover under the icon when the icon moves while the panel is open.
+    ///
+    /// The icon moves more than it looks like it does. Its own width follows the badge
+    /// counts, and opening the panel starts a poll that can change them; and every status
+    /// item to its right — a meeting reminder whose label counts down, a timer — pushes it
+    /// sideways whenever that item's own width changes. Each status item is a window of its
+    /// own, so all of it arrives as that window moving or resizing.
+    ///
+    /// NSPopover does not follow: it keeps the frame it was placed at and pulls only the
+    /// arrow towards the icon's new position, as far as the frame's edge — a panel off to
+    /// one side with its arrow bent into a corner, which is the bug this answers.
+    private func startFollowingIcon() {
+        stopFollowingIcon()
+        guard let button = statusItem.button, let window = button.window else { return }
+        button.postsFrameChangedNotifications = true
+        let sources: [(Notification.Name, AnyObject)] = [
+            (NSWindow.didMoveNotification, window),
+            (NSWindow.didResizeNotification, window),
+            (NSView.frameDidChangeNotification, button),
+        ]
+        iconObservers = sources.map { name, object in
+            NotificationCenter.default.addObserver(forName: name, object: object, queue: .main) { [weak self] _ in
+                // `queue: .main`, as with the activation observers: the block is delivered on
+                // the main queue, which is the main actor's executor.
+                MainActor.assumeIsolated { self?.reanchor() }
+            }
+        }
+    }
+
+    private func stopFollowingIcon() {
+        let observers = iconObservers
+        iconObservers = []
+        for observer in observers { NotificationCenter.default.removeObserver(observer) }
+    }
+
+    /// Places the open popover against the icon where the icon is now.
+    ///
+    /// `show` on a popover that is already shown places it again against the anchor rather
+    /// than opening a second one. Setting `positioningRect` instead would not do: the icon's
+    /// *bounds* have not changed, only where its window is, so there is no new rect to set.
+    private func reanchor() {
+        guard popover.isShown, let button = statusItem.button else { return }
+        popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
     }
 
     /// Tells the panel how tall it may be on the screen the icon is on, and settles its size
@@ -285,6 +334,10 @@ extension StatusItemController: IconPresenter {
     func show(_ state: IconState) {
         guard let button = statusItem.button else { return }
         button.image = StatusItemIcon.image(for: state)
+        // A new count is a new image width, which moves the icon under an open panel. The
+        // window notifications in ``startFollowingIcon()`` would report it too; this is the
+        // one move the app causes itself, so it does not wait on them.
+        reanchor()
         // The badge is drawn into the image, so it is not an accessibility element of its
         // own — the button's label has to carry the state or VoiceOver reads a bare
         // "Pull requests" whatever the icon says.
@@ -299,6 +352,7 @@ extension StatusItemController: NSPopoverDelegate {
         // fire for one user action, and each `stop` is written to survive being called twice.
         keys.stop()
         stopOutsideClickMonitor()
+        stopFollowingIcon()
         controller.panelDidClose()
     }
 }
