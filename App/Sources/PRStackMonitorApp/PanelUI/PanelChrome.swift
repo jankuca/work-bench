@@ -109,16 +109,20 @@ struct PanelBannerView: View {
 /// else (PRD §11). `Done` is greyed rather than tinted, which is a value of the text
 /// token, not a status colour.
 ///
-/// The heading and its count are the fold control, and only they are: a chevron after the
-/// count appears while the pointer is over them, and clicking folds the section. A folded
+/// On an open section the heading and its count are the fold control, and only they are: a
+/// chevron after the count appears while the pointer is over them, and clicking folds the
+/// section. A folded
 /// section keeps its heading and adds the status counts at the trailing edge, where they
 /// line up from one folded section to the next. `Clear all` stays — clearing Done does not
-/// need it unfolded.
+/// need it unfolded. Once folded, the whole row unfolds it, not just the label: the counts
+/// are what the user is looking at when they decide to open it.
 struct SectionHeaderView: View {
     var section: SectionPresentation
     var isFirst: Bool
     var onToggle: () -> Void
     var onClearAll: () -> Void
+
+    @State private var isRowHovered = false
 
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
@@ -126,6 +130,7 @@ struct SectionHeaderView: View {
                 isCollapsed: section.isCollapsed,
                 spacing: 8,
                 chevronSize: Tokens.Section.chevronSize,
+                isRowHovered: isRowHovered,
                 onToggle: onToggle
             ) {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
@@ -152,6 +157,7 @@ struct SectionHeaderView: View {
         .padding(.horizontal, Tokens.Section.horizontalPadding)
         .padding(.top, isFirst ? Tokens.Section.firstTopPadding : Tokens.Section.topPadding)
         .padding(.bottom, Tokens.Section.bottomPadding)
+        .unfoldsOnClick(isCollapsed: section.isCollapsed, isHovered: $isRowHovered, onToggle: onToggle)
     }
 }
 
@@ -166,12 +172,15 @@ struct SubsectionHeaderView: View {
     var isFirst: Bool
     var onToggle: () -> Void
 
+    @State private var isRowHovered = false
+
     var body: some View {
         HStack(alignment: .center, spacing: 6) {
             HeadingToggle(
                 isCollapsed: subsection.isCollapsed,
                 spacing: 6,
                 chevronSize: Tokens.Subsection.chevronSize,
+                isRowHovered: isRowHovered,
                 onToggle: onToggle
             ) {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
@@ -194,11 +203,13 @@ struct SubsectionHeaderView: View {
         .padding(.horizontal, Tokens.Subsection.horizontalPadding)
         .padding(.top, isFirst ? Tokens.Subsection.firstTopPadding : Tokens.Subsection.topPadding)
         .padding(.bottom, Tokens.Subsection.bottomPadding)
+        .unfoldsOnClick(isCollapsed: subsection.isCollapsed, isHovered: $isRowHovered, onToggle: onToggle)
     }
 }
 
 /// The clickable part of a heading: its label, then a chevron that shows only while the
-/// pointer is over the label.
+/// pointer is over the label — or, on a folded heading, anywhere over its row, since the
+/// whole row unfolds it.
 ///
 /// Hover-only even when folded. A folded heading already says so with its status counts,
 /// and a column of permanent chevrons down the panel would be the loudest thing in it.
@@ -206,10 +217,16 @@ private struct HeadingToggle<Label: View>: View {
     var isCollapsed: Bool
     var spacing: CGFloat
     var chevronSize: CGFloat
+    /// The pointer is somewhere over the heading's row. Only shows the chevron while folded.
+    var isRowHovered: Bool
     var onToggle: () -> Void
     @ViewBuilder var label: Label
 
     @State private var isHovering = false
+
+    private var showsChevron: Bool {
+        isHovering || (isCollapsed && isRowHovered)
+    }
 
     var body: some View {
         Button(action: onToggle) {
@@ -219,9 +236,9 @@ private struct HeadingToggle<Label: View>: View {
                     .font(.system(size: chevronSize, weight: .semibold))
                     .foregroundStyle(Tokens.textTertiary.color)
                     .rotationEffect(.degrees(isCollapsed ? 0 : 90))
-                    .opacity(isHovering ? 1 : 0)
+                    .opacity(showsChevron ? 1 : 0)
                     .animation(.easeOut(duration: 0.15), value: isCollapsed)
-                    .animation(.easeOut(duration: 0.12), value: isHovering)
+                    .animation(.easeOut(duration: 0.12), value: showsChevron)
                     .accessibilityHidden(true)
             }
             // The gaps between the words count as the label, so the pointer does not drop
@@ -233,6 +250,27 @@ private struct HeadingToggle<Label: View>: View {
         .accessibilityAddTraits(.isHeader)
         .accessibilityValue(isCollapsed ? "collapsed" : "expanded")
         .accessibilityHint(isCollapsed ? "Shows the pull requests under this heading" : "Hides the pull requests under this heading")
+    }
+}
+
+private extension View {
+    /// On a folded heading, makes the whole row — padding included — a click target that
+    /// unfolds it. Reports whether the pointer is over the row either way; the chevron only
+    /// reads that while folded.
+    ///
+    /// Attached unconditionally, with the fold checked inside, so folding never swaps the
+    /// row for a different view: that would reset the label's hover state under a pointer
+    /// that has not moved, and the chevron would vanish from the heading just clicked.
+    ///
+    /// A tap gesture under the row rather than a button around it: the label and `Clear all`
+    /// are buttons of their own, and a button cannot hold another. Their clicks are theirs —
+    /// a child's gesture wins over its parent's — so `Clear all` on a folded Done clears
+    /// rather than unfolds. VoiceOver is unaffected: the label stays the one control it
+    /// offers for the fold.
+    func unfoldsOnClick(isCollapsed: Bool, isHovered: Binding<Bool>, onToggle: @escaping () -> Void) -> some View {
+        contentShape(Rectangle())
+            .onTapGesture { if isCollapsed { onToggle() } }
+            .onHover { isHovered.wrappedValue = $0 }
     }
 }
 

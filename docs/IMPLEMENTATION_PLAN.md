@@ -1228,7 +1228,8 @@ something above it folded.
 
 **Folding headings.** What does collapse on request is a heading: any section (a project, `Other`, `Done`) or a
 milestone subheading inside a split project. Clicking the heading and its count folds it; a chevron after the
-count appears only while that label is hovered. A folded heading keeps its name and total, and shows one small
+count appears only while that label is hovered. A folded heading unfolds from a click anywhere on its row, and
+shows the chevron while the row is hovered. A folded heading keeps its name and total, and shows one small
 status chip plus a count per status colour at its trailing edge — grey, red, green, purple, zeroes left out,
 the same words in its tooltip (`PanelPresentation`'s `HeadingOverview`). Folding a project leaves its milestones'
 own folds as they were. Folds are user choices like snoozes and persist in `LocalState.collapsedHeadings`, keyed
