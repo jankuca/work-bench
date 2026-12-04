@@ -259,6 +259,14 @@ enum Tokens {
         static let firstTopPadding: CGFloat = 14
         static let bottomPadding: CGFloat = 6
         static let horizontalPadding: CGFloat = 12
+        /// The fold chevron's point size, shown after the count while it is hovered.
+        static let chevronSize: CGFloat = 8
+        /// A folded section's status counts: the row chip at 12 pt rather than 16, with a
+        /// 5 pt dot rather than 6, and the entries 9 pt apart — the row's own gap.
+        static let overviewChip: CGFloat = 12
+        static let overviewDot: CGFloat = 5
+        static let overviewChipRadius: CGFloat = 4
+        static let overviewGap: CGFloat = 9
     }
 
     /// A milestone inside a split project section. The first one follows the section
@@ -271,6 +279,12 @@ enum Tokens {
         static let firstTopPadding: CGFloat = 0
         static let bottomPadding: CGFloat = 4
         static let horizontalPadding: CGFloat = 12
+        /// One step down from ``Section`` throughout, like the heading itself.
+        static let chevronSize: CGFloat = 7
+        static let overviewChip: CGFloat = 10
+        static let overviewDot: CGFloat = 4
+        static let overviewChipRadius: CGFloat = 3
+        static let overviewGap: CGFloat = 8
     }
 
     // MARK: - Typography

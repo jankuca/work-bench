@@ -117,7 +117,8 @@ final class CodableTests: XCTestCase {
             dismissed: [other],
             snoozes: [id: .until(Date(timeIntervalSince1970: 1_767_960_000))],
             readDigests: [id: ReadDigest(value: "rd=-;ck=passing;mg=mergeable;cc=0;lc=-;rs=unmerged")],
-            releaseBindings: [other: "v1.4.0"]
+            releaseBindings: [other: "v1.4.0"],
+            collapsedHeadings: [HeadingID(rawValue: "project:proj-billing"), HeadingID(rawValue: "done")]
         )
 
         let encoder = JSONEncoder()

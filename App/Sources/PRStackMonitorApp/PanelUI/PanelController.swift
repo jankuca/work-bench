@@ -393,7 +393,8 @@ final class PanelController: ObservableObject {
             model: previous ?? .empty,
             status: status,
             now: clock(),
-            syncProgress: syncProgress
+            syncProgress: syncProgress,
+            collapsed: local.collapsedHeadings
         )
     }
 
@@ -699,6 +700,21 @@ final class PanelController: ObservableObject {
         rebuild()
     }
 
+    /// Folds a project, milestone, `Other` or `Done` heading, or unfolds it.
+    ///
+    /// Persisted like every other choice the user makes in the panel, so a fold survives a
+    /// relaunch — and forgotten in ``rebuild()`` once its heading is no longer drawn.
+    func toggleCollapsed(_ id: HeadingID) {
+        local.toggleCollapsed(id)
+        persist()
+        // Rebuilt from the model already derived: folding changes what is drawn, not what
+        // anything is, so there is nothing to derive again and no event to publish.
+        rebuildPresentation()
+        // The keyboard acts on the hovered row, and a row that has just been folded away is
+        // not one the pointer can be on any more.
+        if let hovered, row(hovered) == nil { self.hovered = nil }
+    }
+
     /// Writes `state.json`. Called after every mutation of `local`, and from nowhere else.
     ///
     /// A failed write is logged rather than surfaced: the panel is still correct for this
@@ -740,10 +756,13 @@ final class PanelController: ObservableObject {
 
     /// The row as the panel currently presents it, for the callers that hold only an id —
     /// the key monitor, and the menu it pops up.
+    ///
+    /// Only rows on screen: one under a folded heading is answered with nil, so a key press
+    /// can never act on a row the user cannot see.
     func row(_ id: PRID) -> RowPresentation? {
         guard case .sections(let sections) = panel.body else { return nil }
         for section in sections {
-            if let row = section.rows.first(where: { $0.id == id }) { return row }
+            if let row = section.visibleRows.first(where: { $0.id == id }) { return row }
         }
         return nil
     }
@@ -832,7 +851,21 @@ final class PanelController: ObservableObject {
         previous = derived.model
         previousStatus = status
 
-        panel = PanelPresentation.make(model: derived.model, status: status, now: now, syncProgress: syncProgress)
+        // A fold outlives its heading by nothing: once the last pull request under it is done
+        // the heading is gone, and the fold goes with it. Only once a full poll has landed,
+        // though — before that the snapshot is empty or a priority refresh's handful of rows,
+        // and every heading would look gone.
+        if status.lastSyncedAt != nil, local.forgetCollapsedHeadings(absentFrom: derived.model) {
+            persist()
+        }
+
+        panel = PanelPresentation.make(
+            model: derived.model,
+            status: status,
+            now: now,
+            syncProgress: syncProgress,
+            collapsed: local.collapsedHeadings
+        )
         events.publish(
             connection + derived.events,
             context: EventContext(

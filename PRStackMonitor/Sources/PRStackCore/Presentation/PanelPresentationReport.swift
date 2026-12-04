@@ -34,7 +34,10 @@ public enum PanelPresentationReport {
                 // Split sections indent their rows one level further, so the goldens of
                 // every section that is not split are untouched by subsections existing.
                 for subsection in section.subsections {
-                    lines.append("  subsection heading=\(quoted(subsection.heading)) count=\(subsection.count)")
+                    lines.append(
+                        "  subsection heading=\(quoted(subsection.heading)) count=\(subsection.count)"
+                            + render(collapsed: subsection.isCollapsed, subsection.overview)
+                    )
                     for row in subsection.rows {
                         lines.append("    " + render(row))
                         lines.append("      meta " + row.meta.map(render).joined(separator: " "))
@@ -74,6 +77,16 @@ public enum PanelPresentationReport {
             + " count=\(section.count)"
             + " muted=\(section.isMuted)"
             + " clearAll=\(section.clearAllTitle.map(quoted) ?? "-")"
+            + render(collapsed: section.isCollapsed, section.overview)
+    }
+
+    /// Only for a folded heading, so every golden written before headings folded — and every
+    /// one that folds nothing — is untouched. The rows are still listed under it: the
+    /// presentation keeps them, and it is the view that leaves them out.
+    private static func render(collapsed: Bool, _ overview: HeadingOverview) -> String {
+        guard collapsed else { return "" }
+        let entries = overview.entries.map { "\($0.tone.rawValue)=\($0.count)" }.joined(separator: ",")
+        return " collapsed=[\(entries)] label=\(quoted(overview.label))"
     }
 
     private static func render(_ row: RowPresentation) -> String {
