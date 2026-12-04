@@ -186,6 +186,8 @@ public struct BannerPresentation: Equatable, Sendable {
 
 public struct SectionPresentation: Equatable, Sendable {
     public var kind: PanelSection.Kind
+    /// What the fold is remembered under.
+    public var id: HeadingID
     public var heading: String
     public var count: Int
     /// Done is grey, projects are not. Colour means status, so a project heading never
@@ -199,6 +201,12 @@ public struct SectionPresentation: Equatable, Sendable {
     public var rows: [RowPresentation]
     /// The milestone subheadings, when the section is split. Empty otherwise.
     public var subsections: [SubsectionPresentation]
+    /// Folded by the user: the heading stays, with ``overview`` in place of its rows.
+    public var isCollapsed: Bool
+    /// The section's pull requests counted by status, for the folded heading. Filled in
+    /// whether or not the section is folded, so unfolding and folding again never has to
+    /// wait for a rebuild to know what to say.
+    public var overview: HeadingOverview
 
     public init(
         kind: PanelSection.Kind,
@@ -207,33 +215,124 @@ public struct SectionPresentation: Equatable, Sendable {
         isMuted: Bool,
         clearAllTitle: String?,
         rows: [RowPresentation],
-        subsections: [SubsectionPresentation] = []
+        subsections: [SubsectionPresentation] = [],
+        isCollapsed: Bool = false,
+        overview: HeadingOverview = .empty
     ) {
         self.kind = kind
+        self.id = .section(kind)
         self.heading = heading
         self.count = count
         self.isMuted = isMuted
         self.clearAllTitle = clearAllTitle
         self.rows = rows
         self.subsections = subsections
+        self.isCollapsed = isCollapsed
+        self.overview = overview
+    }
+
+    /// The rows actually on screen: none when the section is folded, and none from a folded
+    /// milestone. What the keyboard may target — a row hidden under a fold is not one the
+    /// pointer can be on.
+    public var visibleRows: [RowPresentation] {
+        guard !isCollapsed else { return [] }
+        guard !subsections.isEmpty else { return rows }
+        return subsections.filter { !$0.isCollapsed }.flatMap(\.rows)
     }
 }
 
 /// A milestone subheading inside a project section, and the rows under it.
 public struct SubsectionPresentation: Equatable, Sendable {
     public var kind: PanelSubsection.Kind
+    /// What the fold is remembered under — qualified by the project, since `No milestone`
+    /// appears once per split project.
+    public var id: HeadingID
     /// The milestone's name, or `No milestone`.
     public var heading: String
     /// Pull requests, like the section's own count — not rows, which a collapsed stack
     /// makes fewer.
     public var count: Int
     public var rows: [RowPresentation]
+    public var isCollapsed: Bool
+    public var overview: HeadingOverview
 
-    public init(kind: PanelSubsection.Kind, heading: String, count: Int, rows: [RowPresentation]) {
+    public init(
+        kind: PanelSubsection.Kind,
+        id: HeadingID,
+        heading: String,
+        count: Int,
+        rows: [RowPresentation],
+        isCollapsed: Bool = false,
+        overview: HeadingOverview = .empty
+    ) {
         self.kind = kind
+        self.id = id
         self.heading = heading
         self.count = count
         self.rows = rows
+        self.isCollapsed = isCollapsed
+        self.overview = overview
+    }
+}
+
+/// A folded heading's summary: how many of its pull requests are in each status colour.
+///
+/// One entry per colour that has any, in a fixed order — grey, red, green, purple — so the
+/// same colour sits in the same place on every folded heading and a column of them reads
+/// down as well as across. Zeroes are left out rather than drawn as `0`: a folded heading
+/// is meant to be quick to read, and a count of nothing is something to read past.
+///
+/// The colour is the chip the row would have drawn, snoozed rows included as the grey they
+/// are drawn in, so unfolding a heading never shows a colour the summary did not count.
+public struct HeadingOverview: Equatable, Sendable {
+    public struct Entry: Equatable, Sendable {
+        public var tone: StatusTone
+        public var count: Int
+
+        public init(tone: StatusTone, count: Int) {
+            self.tone = tone
+            self.count = count
+        }
+    }
+
+    public var entries: [Entry]
+    /// The same counts in words — the tooltip, and what VoiceOver reads for the chips.
+    public var label: String
+
+    public init(entries: [Entry], label: String) {
+        self.entries = entries
+        self.label = label
+    }
+
+    public static let empty = HeadingOverview(entries: [], label: "")
+
+    static let order: [StatusTone] = [.neutral, .danger, .success, .merged]
+
+    /// `isDone` changes the words, not the counts: in Done green has shipped and grey was
+    /// closed, where everywhere else they are ready and waiting.
+    static func make(_ rows: [PanelRow], isDone: Bool) -> HeadingOverview {
+        var counts: [StatusTone: Int] = [:]
+        for row in rows {
+            counts[row.isSuppressed ? .neutral : StatusTone(row.status), default: 0] += 1
+        }
+        let entries = order.compactMap { tone in
+            counts[tone].map { Entry(tone: tone, count: $0) }
+        }
+        let label = entries
+            .map { "\($0.count) \(phrase(for: $0.tone, count: $0.count, isDone: isDone))" }
+            .joined(separator: " · ")
+        return HeadingOverview(entries: entries, label: label)
+    }
+
+    private static func phrase(for tone: StatusTone, count: Int, isDone: Bool) -> String {
+        switch tone {
+        case .neutral: return isDone ? "closed" : "waiting"
+        case .danger: return count == 1 ? "needs attention" : "need attention"
+        case .success: return isDone ? "shipped" : "ready"
+        case .merged: return "awaiting release"
+        // Neither comes out of a row status; here only so the switch is exhaustive.
+        case .inFlight, .accent: return tone.rawValue
+        }
     }
 }
 
@@ -424,7 +523,8 @@ public struct PanelPresentation: Equatable, Sendable {
         model: PanelModel,
         status: PanelStatus,
         now: Date,
-        syncProgress: SyncProgress? = nil
+        syncProgress: SyncProgress? = nil,
+        collapsed: Set<HeadingID> = []
     ) -> PanelPresentation {
         let targets = snoozeTargets(in: model)
         // Collapsing runs per subsection rather than over the section's whole list: a run
@@ -449,23 +549,32 @@ public struct PanelPresentation: Equatable, Sendable {
                 return presented
             }
         }
+        // Folded headings still present their rows. Lookups by id read them, and a fold is
+        // the view's to draw, not a reason for the row a key press names to stop existing.
         let sections = model.sections.map { section in
+            let isDone = section.kind == .done
             let subsections = section.subsections.map { subsection in
-                SubsectionPresentation(
+                let id = HeadingID.subsection(subsection.kind, in: section.kind)
+                return SubsectionPresentation(
                     kind: subsection.kind,
+                    id: id,
                     heading: heading(for: subsection.kind),
                     count: subsection.rows.count,
-                    rows: present(subsection.rows)
+                    rows: present(subsection.rows),
+                    isCollapsed: collapsed.contains(id),
+                    overview: HeadingOverview.make(subsection.rows, isDone: isDone)
                 )
             }
             return SectionPresentation(
                 kind: section.kind,
                 heading: heading(for: section.kind, milestone: section.milestone),
                 count: section.rows.count,
-                isMuted: section.kind == .done,
-                clearAllTitle: section.kind == .done ? "Clear all" : nil,
+                isMuted: isDone,
+                clearAllTitle: isDone ? "Clear all" : nil,
                 rows: subsections.isEmpty ? present(section.rows) : subsections.flatMap(\.rows),
-                subsections: subsections
+                subsections: subsections,
+                isCollapsed: collapsed.contains(.section(section.kind)),
+                overview: HeadingOverview.make(section.rows, isDone: isDone)
             )
         }
 

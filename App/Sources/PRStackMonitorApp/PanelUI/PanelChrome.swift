@@ -108,20 +108,45 @@ struct PanelBannerView: View {
 /// Plain text with no colour, whichever section it is: colour means status and nothing
 /// else (PRD §11). `Done` is greyed rather than tinted, which is a value of the text
 /// token, not a status colour.
+///
+/// On an open section the heading and its count are the fold control, and only they are: a
+/// chevron after the count appears while the pointer is over them, and clicking folds the
+/// section. A folded
+/// section keeps its heading and adds the status counts at the trailing edge, where they
+/// line up from one folded section to the next. `Clear all` stays — clearing Done does not
+/// need it unfolded. Once folded, the whole row unfolds it, not just the label: the counts
+/// are what the user is looking at when they decide to open it.
 struct SectionHeaderView: View {
     var section: SectionPresentation
     var isFirst: Bool
+    var onToggle: () -> Void
     var onClearAll: () -> Void
 
+    @State private var isRowHovered = false
+
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(section.heading)
-                .font(Tokens.text(Tokens.Section.headingSize, Tokens.Section.headingWeight))
-                .foregroundStyle(section.isMuted ? Tokens.textTertiary.color : Tokens.sectionHeading.color)
-            Text("\(section.count)")
-                .font(Tokens.text(Tokens.Section.countSize))
-                .foregroundStyle(Tokens.sectionCount.color)
+        HStack(alignment: .center, spacing: 8) {
+            HeadingToggle(
+                isCollapsed: section.isCollapsed,
+                spacing: 8,
+                chevronSize: Tokens.Section.chevronSize,
+                isRowHovered: isRowHovered,
+                onToggle: onToggle
+            ) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(section.heading)
+                        .font(Tokens.text(Tokens.Section.headingSize, Tokens.Section.headingWeight))
+                        .foregroundStyle(section.isMuted ? Tokens.textTertiary.color : Tokens.sectionHeading.color)
+                    Text("\(section.count)")
+                        .font(Tokens.text(Tokens.Section.countSize))
+                        .foregroundStyle(Tokens.sectionCount.color)
+                }
+            }
+            .accessibilityLabel("\(section.heading), \(section.count)")
             Spacer(minLength: 0)
+            if section.isCollapsed {
+                HeadingOverviewView(overview: section.overview, metrics: .section)
+            }
             if let title = section.clearAllTitle {
                 Button(title, action: onClearAll)
                     .buttonStyle(.plain)
@@ -132,8 +157,7 @@ struct SectionHeaderView: View {
         .padding(.horizontal, Tokens.Section.horizontalPadding)
         .padding(.top, isFirst ? Tokens.Section.firstTopPadding : Tokens.Section.topPadding)
         .padding(.bottom, Tokens.Section.bottomPadding)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
+        .unfoldsOnClick(isCollapsed: section.isCollapsed, isHovered: $isRowHovered, onToggle: onToggle)
     }
 }
 
@@ -142,27 +166,168 @@ struct SectionHeaderView: View {
 /// One step down from ``SectionHeaderView`` in size, weight and colour, and still no status
 /// colour: it is a grouping, not a state. Sits tighter to its rows than a section heading
 /// does, so it reads as part of the project above rather than as a heading of its own.
+/// Folds the same way, with a smaller chevron and smaller chips.
 struct SubsectionHeaderView: View {
     var subsection: SubsectionPresentation
     var isFirst: Bool
+    var onToggle: () -> Void
+
+    @State private var isRowHovered = false
 
     var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 6) {
-            Text(subsection.heading)
-                .font(Tokens.text(Tokens.Subsection.headingSize, Tokens.Subsection.headingWeight))
-                .foregroundStyle(Tokens.textSecondary.color)
-                .lineLimit(1)
-                .truncationMode(.tail)
-            Text("\(subsection.count)")
-                .font(Tokens.text(Tokens.Subsection.countSize))
-                .foregroundStyle(Tokens.sectionCount.color)
+        HStack(alignment: .center, spacing: 6) {
+            HeadingToggle(
+                isCollapsed: subsection.isCollapsed,
+                spacing: 6,
+                chevronSize: Tokens.Subsection.chevronSize,
+                isRowHovered: isRowHovered,
+                onToggle: onToggle
+            ) {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(subsection.heading)
+                        .font(Tokens.text(Tokens.Subsection.headingSize, Tokens.Subsection.headingWeight))
+                        .foregroundStyle(Tokens.textSecondary.color)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    Text("\(subsection.count)")
+                        .font(Tokens.text(Tokens.Subsection.countSize))
+                        .foregroundStyle(Tokens.sectionCount.color)
+                }
+            }
+            .accessibilityLabel("\(subsection.heading), \(subsection.count)")
             Spacer(minLength: 0)
+            if subsection.isCollapsed {
+                HeadingOverviewView(overview: subsection.overview, metrics: .subsection)
+            }
         }
         .padding(.horizontal, Tokens.Subsection.horizontalPadding)
         .padding(.top, isFirst ? Tokens.Subsection.firstTopPadding : Tokens.Subsection.topPadding)
         .padding(.bottom, Tokens.Subsection.bottomPadding)
-        .accessibilityElement(children: .combine)
+        .unfoldsOnClick(isCollapsed: subsection.isCollapsed, isHovered: $isRowHovered, onToggle: onToggle)
+    }
+}
+
+/// The clickable part of a heading: its label, then a chevron that shows only while the
+/// pointer is over the label — or, on a folded heading, anywhere over its row, since the
+/// whole row unfolds it.
+///
+/// Hover-only even when folded. A folded heading already says so with its status counts,
+/// and a column of permanent chevrons down the panel would be the loudest thing in it.
+private struct HeadingToggle<Label: View>: View {
+    var isCollapsed: Bool
+    var spacing: CGFloat
+    var chevronSize: CGFloat
+    /// The pointer is somewhere over the heading's row. Only shows the chevron while folded.
+    var isRowHovered: Bool
+    var onToggle: () -> Void
+    @ViewBuilder var label: Label
+
+    @State private var isHovering = false
+
+    private var showsChevron: Bool {
+        isHovering || (isCollapsed && isRowHovered)
+    }
+
+    var body: some View {
+        Button(action: onToggle) {
+            HStack(alignment: .center, spacing: spacing - 3) {
+                label
+                Image(systemName: "chevron.right")
+                    .font(.system(size: chevronSize, weight: .semibold))
+                    .foregroundStyle(Tokens.textTertiary.color)
+                    .rotationEffect(.degrees(isCollapsed ? 0 : 90))
+                    .opacity(showsChevron ? 1 : 0)
+                    .animation(.easeOut(duration: 0.15), value: isCollapsed)
+                    .animation(.easeOut(duration: 0.12), value: showsChevron)
+                    .accessibilityHidden(true)
+            }
+            // The gaps between the words count as the label, so the pointer does not drop
+            // out of hover — and the chevron vanish — on its way from the name to the count.
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .onHover { isHovering = $0 }
         .accessibilityAddTraits(.isHeader)
+        .accessibilityValue(isCollapsed ? "collapsed" : "expanded")
+        .accessibilityHint(isCollapsed ? "Shows the pull requests under this heading" : "Hides the pull requests under this heading")
+    }
+}
+
+private extension View {
+    /// On a folded heading, makes the whole row — padding included — a click target that
+    /// unfolds it. Reports whether the pointer is over the row either way; the chevron only
+    /// reads that while folded.
+    ///
+    /// Attached unconditionally, with the fold checked inside, so folding never swaps the
+    /// row for a different view: that would reset the label's hover state under a pointer
+    /// that has not moved, and the chevron would vanish from the heading just clicked.
+    ///
+    /// A tap gesture under the row rather than a button around it: the label and `Clear all`
+    /// are buttons of their own, and a button cannot hold another. Their clicks are theirs —
+    /// a child's gesture wins over its parent's — so `Clear all` on a folded Done clears
+    /// rather than unfolds. VoiceOver is unaffected: the label stays the one control it
+    /// offers for the fold.
+    func unfoldsOnClick(isCollapsed: Bool, isHovered: Binding<Bool>, onToggle: @escaping () -> Void) -> some View {
+        contentShape(Rectangle())
+            .onTapGesture { if isCollapsed { onToggle() } }
+            .onHover { isHovered.wrappedValue = $0 }
+    }
+}
+
+/// A folded heading's status counts: a small chip in the row's own status colours, and the
+/// number of pull requests in that status.
+///
+/// The chip is the row chip shrunk, so it is read the same way — the colour of the dot is
+/// the status, the chip behind it the same tone lightened. Always the dot, whatever glyph
+/// the rows draw: at this size a bar or a slash is noise, and the words are in the tooltip.
+struct HeadingOverviewView: View {
+    struct Metrics {
+        var chip: CGFloat
+        var dot: CGFloat
+        var radius: CGFloat
+        var countSize: CGFloat
+        var spacing: CGFloat
+
+        static let section = Metrics(
+            chip: Tokens.Section.overviewChip,
+            dot: Tokens.Section.overviewDot,
+            radius: Tokens.Section.overviewChipRadius,
+            countSize: Tokens.Section.countSize,
+            spacing: Tokens.Section.overviewGap
+        )
+        static let subsection = Metrics(
+            chip: Tokens.Subsection.overviewChip,
+            dot: Tokens.Subsection.overviewDot,
+            radius: Tokens.Subsection.overviewChipRadius,
+            countSize: Tokens.Subsection.countSize,
+            spacing: Tokens.Subsection.overviewGap
+        )
+    }
+
+    var overview: HeadingOverview
+    var metrics: Metrics
+
+    var body: some View {
+        HStack(spacing: metrics.spacing) {
+            ForEach(overview.entries, id: \.tone) { entry in
+                HStack(spacing: 4) {
+                    RoundedRectangle(cornerRadius: metrics.radius, style: .continuous)
+                        .fill(Tokens.chip(entry.tone))
+                        .frame(width: metrics.chip, height: metrics.chip)
+                        .overlay(
+                            Circle()
+                                .fill(Tokens.foreground(entry.tone))
+                                .frame(width: metrics.dot, height: metrics.dot)
+                        )
+                    Text("\(entry.count)")
+                        .font(Tokens.text(metrics.countSize, .medium))
+                        .foregroundStyle(Tokens.textSecondary.color)
+                }
+            }
+        }
+        .help(overview.label)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(overview.label)
     }
 }
 

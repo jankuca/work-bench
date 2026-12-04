@@ -7,7 +7,7 @@ except as a reference for states 2a doesn't draw: `1c` (release grouping), `1e` 
 `1f` (tray icon state set). `1d`'s collapsed stacks are **not** being built — see §5.
 
 Open questions from PRD §12 have been answered by the product owner; §8 records the decisions and the rest of
-the document already reflects them. Two of those answers narrow the PRD: no collapsing (§5) and tags-only
+the document already reflects them. Two of those answers narrow the PRD: no collapsing stacks (§5) and tags-only
 release tracking (§3).
 
 ---
@@ -1219,17 +1219,27 @@ Three, not the design's five: **needs-attention** (default), **all-clear** (`Eve
 message, not an empty list), and **first-run / disconnected** (`1e`: the connect prompt, and the expired-token
 banner over cached data).
 
-Dropped: *deploy in flight* has no data source (§3). *Heavy load with collapsed stacks* is out — **nothing
-collapses on request**. Stacks always render as full runs, projects always render expanded, and a long list simply
-scrolls. The one exception is adjacent snoozed stack layers, which fold into one row (§1 *Snooze semantics*) —
+Dropped: *deploy in flight* has no data source (§3). *Heavy load with collapsed stacks* is out — **stacks never
+collapse on request**. Stacks always render as full runs, and a long list simply scrolls. The one exception is adjacent snoozed stack layers, which fold into one row (§1 *Snooze semantics*) —
 not a user toggle and not a threshold, but a pure function of the snooze state. This removes the collapsed-stack summary row, the expand/collapse state, the auto-collapse
 threshold, and the per-member segment bar from `1d`/`1f-C`. The panel stays one uninterrupted scroll at every
 list length, which is what makes position stability (PRD §5.1) actually hold — a row never moves because
 something above it folded.
 
-Consequence worth keeping in view: at 20+ PRs the user scrolls to reach the bottom sections. That's accepted.
-If it ever stops being acceptable, the honest fix is the collapsed summary row from `1f-C`, and it can be
-added without disturbing anything else.
+**Folding headings.** What does collapse on request is a heading: any section (a project, `Other`, `Done`) or a
+milestone subheading inside a split project. Clicking the heading and its count folds it; a chevron after the
+count appears only while that label is hovered. A folded heading unfolds from a click anywhere on its row, and
+shows the chevron while the row is hovered. A folded heading keeps its name and total, and shows one small
+status chip plus a count per status colour at its trailing edge — grey, red, green, purple, zeroes left out,
+the same words in its tooltip (`PanelPresentation`'s `HeadingOverview`). Folding a project leaves its milestones'
+own folds as they were. Folds are user choices like snoozes and persist in `LocalState.collapsedHeadings`, keyed
+by Linear project and milestone id (`HeadingID`), so a rename keeps the fold. A fold is forgotten as soon as its
+heading stops being drawn — the work under it is done, or the project stopped being split — but only once a
+full poll has landed this launch, so the empty model before the first one never wipes them. Position stability
+gives way below a heading only on the user's own click; nothing folds or unfolds on a poll.
+
+Consequence worth keeping in view: at 20+ PRs the user scrolls to reach the bottom sections, or folds what they
+are not working on.
 
 ---
 
@@ -1322,8 +1332,9 @@ row affordances, the hover key monitor — and touches neither `GitHubKit` nor `
 2. **Keyboard** — no shortcut for opening the panel. Keyboard actions on the **hovered row** (mark read,
    dismiss, snooze, open), spec'd in §5.
 3. **Repository name in the row** — yes, shown when the list spans more than one repo.
-4. **Auto-collapse** — no collapsing of stacks or projects. Scrolling is fine. Removed from §5 and M9. Revisited
-   for one case: adjacent snoozed stack layers fold into a row named after the bottom-most (§1).
+4. **Auto-collapse** — nothing collapses on its own, and stacks never collapse. Scrolling is fine. Removed from §5
+   and M9. Revisited twice: adjacent snoozed stack layers fold into a row named after the bottom-most (§1), and
+   section and milestone headings fold when the user clicks them (§5 *Folding headings*).
 5. **Repo scope** — switchable: all repos, or a selected subset. §3.
 6. **Trunk and tags** — trunk is each repo's default branch, read not configured. Releases are tags matching
    a glob, stored **per repository** with `v*` as the default.

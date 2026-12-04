@@ -4,11 +4,12 @@ import PRStackCore
 
 /// The panel: header, optional banner, scrolling body, footer.
 ///
-/// 440 pt wide, height to content up to 800 pt and then it scrolls. Nothing collapses on
-/// request — not stacks, not projects — which is what makes position stability hold: a row
-/// never moves because something above it folded (IMPLEMENTATION_PLAN §5). The one fold is
-/// adjacent snoozed stack layers, and that is decided by core from the snooze state alone,
-/// with no expanded or collapsed flag here.
+/// 440 pt wide, height to content up to 800 pt and then it scrolls. Stacks never collapse on
+/// request; the one fold of rows is adjacent snoozed stack layers, decided by core from the
+/// snooze state alone. Headings are different: the user can fold any section or milestone
+/// heading by clicking it, which leaves the heading and its status counts in place of its
+/// rows. That gives up position stability below the heading, but only on the user's own
+/// click — nothing folds or unfolds on a poll (IMPLEMENTATION_PLAN §5).
 struct PanelView: View {
     @ObservedObject var controller: PanelController
 
@@ -113,16 +114,27 @@ struct PanelView: View {
         SectionHeaderView(
             section: section,
             isFirst: isFirst,
+            onToggle: { controller.toggleCollapsed(section.id) },
             onClearAll: { controller.clearDone() }
         )
-        if section.subsections.isEmpty {
-            rows(section.rows)
-        } else {
-            // Keyed by position, like the sections above: a subsection has no id of its own
-            // beyond its milestone, and the rows inside are keyed by `PRID` either way.
-            ForEach(Array(section.subsections.enumerated()), id: \.offset) { item in
-                SubsectionHeaderView(subsection: item.element, isFirst: item.offset == 0)
-                rows(item.element.rows)
+        // A folded section draws its heading alone. Its milestones keep whatever fold they
+        // had, for when the section is opened again.
+        if !section.isCollapsed {
+            if section.subsections.isEmpty {
+                rows(section.rows)
+            } else {
+                // Keyed by position, like the sections above: a subsection has no id of its
+                // own beyond its milestone, and the rows inside are keyed by `PRID` either way.
+                ForEach(Array(section.subsections.enumerated()), id: \.offset) { item in
+                    SubsectionHeaderView(
+                        subsection: item.element,
+                        isFirst: item.offset == 0,
+                        onToggle: { controller.toggleCollapsed(item.element.id) }
+                    )
+                    if !item.element.isCollapsed {
+                        rows(item.element.rows)
+                    }
+                }
             }
         }
     }

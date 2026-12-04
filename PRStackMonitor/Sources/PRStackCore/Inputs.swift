@@ -235,6 +235,12 @@ public struct LocalState: Equatable, Sendable {
     /// sweep is longest. Held only in memory it would help every poll except the first,
     /// which is the one that needs it most.
     public var displayed: [PRID]
+    /// The section and milestone headings the user has folded.
+    ///
+    /// A heading drops out of this as soon as the panel stops drawing it — see
+    /// ``forgetCollapsedHeadings(absentFrom:)`` — so it never holds more than the headings
+    /// on screen.
+    public var collapsedHeadings: Set<HeadingID>
 
     public init(
         dismissed: Set<PRID> = [],
@@ -245,7 +251,8 @@ public struct LocalState: Equatable, Sendable {
         unboundMerges: [PRID: UnboundMerge] = [:],
         mergeAnchors: [PRID: MergeAnchor] = [:],
         repositoriesWithoutReleases: Set<String> = [],
-        displayed: [PRID] = []
+        displayed: [PRID] = [],
+        collapsedHeadings: Set<HeadingID> = []
     ) {
         self.dismissed = dismissed
         self.snoozes = snoozes
@@ -256,6 +263,7 @@ public struct LocalState: Equatable, Sendable {
         self.mergeAnchors = mergeAnchors
         self.repositoriesWithoutReleases = repositoriesWithoutReleases
         self.displayed = displayed
+        self.collapsedHeadings = collapsedHeadings
     }
 
     public static let empty = LocalState()
@@ -627,6 +635,7 @@ extension LocalState: Codable {
         case mergeAnchors
         case repositoriesWithoutReleases
         case displayed
+        case collapsedHeadings
     }
 
     public init(from decoder: any Decoder) throws {
@@ -667,6 +676,8 @@ extension LocalState: Codable {
         // the first poll of this launch has nothing to refresh ahead of its search and is
         // the plain sweep it always was.
         let displayed = try container.decodeIfPresent([String].self, forKey: .displayed) ?? []
+        // Absent from every file written before headings could be folded: nothing folded.
+        let collapsed = try container.decodeIfPresent([String].self, forKey: .collapsedHeadings) ?? []
         self.init(
             dismissed: Set(dismissed.compactMap(PRID.init(rawValue:))),
             snoozes: LocalState.rekey(snoozed) { $0 },
@@ -676,7 +687,8 @@ extension LocalState: Codable {
             unboundMerges: LocalState.rekey(merges) { $0 },
             mergeAnchors: LocalState.rekey(anchors) { $0 },
             repositoriesWithoutReleases: Set(withoutReleases),
-            displayed: displayed.compactMap(PRID.init(rawValue:))
+            displayed: displayed.compactMap(PRID.init(rawValue:)),
+            collapsedHeadings: Set(collapsed.map(HeadingID.init(rawValue:)))
         )
     }
 
@@ -701,6 +713,7 @@ extension LocalState: Codable {
         // Not sorted, unlike `dismissed`: this list *is* an order — the order the next poll
         // refreshes in — and sorting it would throw away the only thing it says.
         try container.encode(displayed.map(\.rawValue), forKey: .displayed)
+        try container.encode(collapsedHeadings.sorted().map(\.rawValue), forKey: .collapsedHeadings)
     }
 
     private static func rekey<Input, Output>(
