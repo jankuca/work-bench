@@ -70,6 +70,14 @@ final class PanelController: ObservableObject {
     private var sweepPages = 1
     private var sweepIsComplete = true
 
+    /// Whether the snapshot on screen is the whole list: the last poll started at page one
+    /// and reached the end of both searches. The same test snooze cleanup uses.
+    ///
+    /// What licenses forgetting a folded heading. A heading missing from a partial list may
+    /// only be on a page that was not fetched, and a fold forgotten for that reason would
+    /// not come back when the page did. False until the first such poll of a launch.
+    private var snapshotIsWhole = false
+
     /// Where the last sweep's searches stopped, when they stopped short of the end.
     ///
     /// Held here rather than in the source for the same reason `local` is: the source is a
@@ -536,6 +544,7 @@ final class PanelController: ObservableObject {
             // pays for a refresh it does not need.
             sweepPages = product.pagesFetched
             sweepIsComplete = product.isComplete
+            snapshotIsWhole = product.isComplete && !product.isResumed
             // Who this poll answered for, before anything is recorded against it: a token
             // swapped in Settings points the app at a different account, and the repository
             // preferences move with it rather than the new account inheriting the old one's
@@ -852,10 +861,11 @@ final class PanelController: ObservableObject {
         previousStatus = status
 
         // A fold outlives its heading by nothing: once the last pull request under it is done
-        // the heading is gone, and the fold goes with it. Only once a full poll has landed,
-        // though — before that the snapshot is empty or a priority refresh's handful of rows,
-        // and every heading would look gone.
-        if status.lastSyncedAt != nil, local.forgetCollapsedHeadings(absentFrom: derived.model) {
+        // the heading is gone, and the fold goes with it. Only while the snapshot is the whole
+        // list, though — before the first full poll it is empty or a priority refresh's
+        // handful of rows, and after a partial one it is missing whole pages, and either way
+        // headings would look gone that are not.
+        if snapshotIsWhole, local.forgetCollapsedHeadings(absentFrom: derived.model) {
             persist()
         }
 
