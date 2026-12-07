@@ -176,15 +176,6 @@ struct RepositoriesSettingsView: View {
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 } else {
-                    // Column headings: two bare fields side by side say nothing about which
-                    // is which until one is hovered.
-                    HStack(spacing: 10) {
-                        Spacer(minLength: 8)
-                        Text("Release tags").frame(width: 130, alignment: .leading)
-                        Text("Always show reviewers").frame(width: 150, alignment: .leading)
-                    }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
                     ForEach(model.repositories) { repository in
                         RepositoryRow(model: model, repository: repository)
                     }
@@ -237,6 +228,29 @@ struct RepositoryRow: View {
     var repository: SettingsModel.RepositorySetting
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            tagRow
+            // Its own line: beside the tag pattern, a 520 pt window has no room left for it
+            // and the grouped form drops it rather than wrapping.
+            HStack(spacing: 8) {
+                Text("Always show reviewers")
+                    .foregroundStyle(.secondary)
+                    .fixedSize()
+                TextField(
+                    "Always show reviewers",
+                    text: pinned,
+                    prompt: Text("logins, comma separated")
+                )
+                .labelsHidden()
+                .textFieldStyle(.roundedBorder)
+                .help("Reviewers always shown first on every pull request in this repository, "
+                    + "even when they have not been asked. Blank pins nobody.")
+            }
+            .padding(.leading, 20)
+        }
+    }
+
+    private var tagRow: some View {
         HStack(spacing: 10) {
             Toggle(repository.name, isOn: selected)
                 // The checkbox is meaningless in All mode, but the row stays visible: the
@@ -250,11 +264,6 @@ struct RepositoryRow: View {
                 .textFieldStyle(.roundedBorder)
                 .frame(width: 130)
                 .help("Which tags count as releases in this repository. Blank uses \(model.defaultTagPattern).")
-            TextField("logins, comma separated", text: pinned)
-                .textFieldStyle(.roundedBorder)
-                .frame(width: 150)
-                .help("Reviewers always shown first on every pull request in this repository, "
-                    + "even when they have not been asked. Blank pins nobody.")
         }
     }
 

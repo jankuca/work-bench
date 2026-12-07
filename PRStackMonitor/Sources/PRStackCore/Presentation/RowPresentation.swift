@@ -319,6 +319,16 @@ public struct RowPresentation: Equatable, Sendable {
     public var accessibilityLabel: String {
         var parts = [title]
         parts.append(contentsOf: meta.map(\.text))
+        // The pinned circles are the one part of the trailing cluster the user asked to
+        // always see, so they are read too; the row is one element and would hide them.
+        if !pinnedReviewers.isEmpty {
+            let pinned = pinnedReviewers.map { reviewer in
+                reviewer.isOnPullRequest
+                    ? "\(reviewer.login) \(reviewer.tone.rawValue)"
+                    : "\(reviewer.login) not requested"
+            }
+            parts.append("pinned: " + pinned.joined(separator: ", "))
+        }
         if isUnread { parts.append("unread") }
         return parts.joined(separator: ", ")
     }
