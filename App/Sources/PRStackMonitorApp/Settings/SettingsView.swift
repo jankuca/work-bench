@@ -176,6 +176,15 @@ struct RepositoriesSettingsView: View {
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 } else {
+                    // Column headings: two bare fields side by side say nothing about which
+                    // is which until one is hovered.
+                    HStack(spacing: 10) {
+                        Spacer(minLength: 8)
+                        Text("Release tags").frame(width: 130, alignment: .leading)
+                        Text("Always show reviewers").frame(width: 150, alignment: .leading)
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
                     ForEach(model.repositories) { repository in
                         RepositoryRow(model: model, repository: repository)
                     }
@@ -241,7 +250,19 @@ struct RepositoryRow: View {
                 .textFieldStyle(.roundedBorder)
                 .frame(width: 130)
                 .help("Which tags count as releases in this repository. Blank uses \(model.defaultTagPattern).")
+            TextField("logins, comma separated", text: pinned)
+                .textFieldStyle(.roundedBorder)
+                .frame(width: 150)
+                .help("Reviewers always shown first on every pull request in this repository, "
+                    + "even when they have not been asked. Blank pins nobody.")
         }
+    }
+
+    private var pinned: Binding<String> {
+        Binding(
+            get: { repository.pinnedReviewers },
+            set: { model.setPinnedReviewers($0, for: repository.name) }
+        )
     }
 
     private var selected: Binding<Bool> {

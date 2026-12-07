@@ -181,6 +181,101 @@ struct ReviewerAvatarsView: View {
     }
 }
 
+/// The repository's pinned reviewers: a solid circle in each one's review state, with a
+/// white check, cross or dash, and their initials on a small badge at the bottom right.
+///
+/// Solid rather than ringed so the two groups never read as one: these are the people the
+/// user always wants an answer from, and an empty grey circle is that answer still missing.
+/// The glyph carries the state for anyone who cannot tell the fills apart.
+struct PinnedReviewersView: View {
+    var reviewers: [ReviewerBadge]
+    /// The row background, for the halo that cuts each badge out of its circle.
+    var haloColor: Color
+
+    var body: some View {
+        HStack(spacing: Tokens.Row.pinnedSpacing) {
+            ForEach(Array(reviewers.enumerated()), id: \.offset) { item in
+                circle(item.element)
+                    // Earlier badges over later circles, which is the direction they reach.
+                    .zIndex(Double(reviewers.count - item.offset))
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+    }
+
+    private func circle(_ reviewer: ReviewerBadge) -> some View {
+        Circle()
+            .fill(Tokens.foreground(reviewer.tone))
+            .frame(width: Tokens.Row.avatar, height: Tokens.Row.avatar)
+            .overlay(
+                PinnedGlyph(tone: reviewer.tone)
+                    .stroke(
+                        Color.white,
+                        style: StrokeStyle(
+                            lineWidth: Tokens.Row.pinnedGlyphStroke,
+                            lineCap: .round,
+                            lineJoin: .round
+                        )
+                    )
+            )
+            .overlay(alignment: .bottomTrailing) {
+                Text(reviewer.initials)
+                    .font(Tokens.text(5.5, .bold))
+                    .foregroundStyle(Color.white)
+                    .frame(width: Tokens.Row.pinnedBadge, height: Tokens.Row.pinnedBadge)
+                    .background(Circle().fill(AvatarPalette.color(for: reviewer.login)))
+                    .background(
+                        Circle()
+                            .fill(haloColor)
+                            .padding(-Tokens.Row.pinnedBadgeHalo)
+                    )
+                    .offset(
+                        x: Tokens.Row.pinnedBadgeOverhang,
+                        y: Tokens.Row.pinnedBadgeOverhang
+                    )
+            }
+            .help(reviewer.login)
+    }
+
+    private var label: String {
+        let described = reviewers.map { reviewer in
+            guard reviewer.isOnPullRequest else { return "\(reviewer.login) not requested" }
+            return "\(reviewer.login) \(reviewer.tone.rawValue)"
+        }
+        return "pinned: " + described.joined(separator: ", ")
+    }
+}
+
+/// The check, cross or dash inside a pinned reviewer's circle, drawn as paths in an 18 pt
+/// box so all three take the same stroke.
+struct PinnedGlyph: Shape {
+    var tone: StatusTone
+
+    func path(in rect: CGRect) -> Path {
+        let scale = min(rect.width, rect.height) / 18
+        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CGPoint(x: rect.minX + x * scale, y: rect.minY + y * scale)
+        }
+        var path = Path()
+        switch tone {
+        case .success:
+            path.move(to: point(5.6, 9.3))
+            path.addLine(to: point(7.9, 11.6))
+            path.addLine(to: point(12.4, 6.7))
+        case .danger:
+            path.move(to: point(6.4, 6.4))
+            path.addLine(to: point(11.6, 11.6))
+            path.move(to: point(11.6, 6.4))
+            path.addLine(to: point(6.4, 11.6))
+        default:
+            path.move(to: point(6, 9))
+            path.addLine(to: point(12, 9))
+        }
+        return path
+    }
+}
+
 /// A stable colour per login.
 ///
 /// FNV-1a rather than `hashValue`: Swift seeds its hashing per process, so a login's

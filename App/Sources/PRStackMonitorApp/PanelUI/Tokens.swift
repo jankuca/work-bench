@@ -229,6 +229,23 @@ enum Tokens {
         static let avatar: CGFloat = 18
         static let avatarOverlap: CGFloat = -2
         static let avatarRing: CGFloat = 3
+        /// Pinned reviewers: solid 18 pt status circles, 3 pt apart, each with an 11 pt
+        /// initials badge pushed 6 pt past its bottom-right edge. The badge overhangs into
+        /// the gap and onto the next circle's empty lower-left, which its halo keeps apart.
+        static let pinnedSpacing: CGFloat = 3
+        static let pinnedBadge: CGFloat = 11
+        static let pinnedBadgeOverhang: CGFloat = 6
+        static let pinnedBadgeHalo: CGFloat = 1.5
+        /// One stroke weight for the check, the dash and the cross, so no state looks
+        /// heavier than another.
+        static let pinnedGlyphStroke: CGFloat = 1.7
+        /// The hairline between the pinned reviewers and everyone else, centred between the
+        /// circles themselves, badges ignored: 6 pt from the last pinned circle's edge and
+        /// 6 pt from the next avatar's ring, which reaches `avatarRing - 1` past its frame.
+        static let pinnedSeparatorHeight: CGFloat = 12
+        static let pinnedSeparatorGap: CGFloat = 6
+        static let pinnedSeparatorLeading: CGFloat = pinnedSeparatorGap - gap
+        static let pinnedSeparatorTrailing: CGFloat = pinnedSeparatorGap + (avatarRing - 1) - gap
         static let segmentWidth: CGFloat = 9
         static let segmentHeight: CGFloat = 3
         static let segmentGap: CGFloat = 2

@@ -22,6 +22,8 @@ final class SettingsModel: ObservableObject {
         var isSelected: Bool
         /// Empty means "no override" — the row shows `v*` greyed out and the tracker uses it.
         var tagPattern: String
+        /// The logins typed into the repository's pinned-reviewers field, verbatim.
+        var pinnedReviewers: String
     }
 
     /// Where a credential is actually coming from, which is not always where it was put.
@@ -126,6 +128,7 @@ final class SettingsModel: ObservableObject {
 
         let selected = Set(AppDefaults.selectedRepositories(defaults).map { $0.lowercased() })
         let patterns = AppDefaults.tagPatterns(defaults)
+        let pinned = AppDefaults.pinnedReviewerText(defaults)
         // The union of what the polls have seen and what is currently selected. A repository
         // that has stopped producing pull requests must not vanish out of the list it is
         // still checked in, or unchecking it would become impossible.
@@ -137,7 +140,8 @@ final class SettingsModel: ObservableObject {
                 // The stored value only, never the `v*` fallback: an empty field is what
                 // makes "no override" visible, and writing the default back would turn every
                 // repository the user has ever seen into an explicit entry.
-                tagPattern: patterns.byRepository[name.lowercased()] ?? ""
+                tagPattern: patterns.byRepository[name.lowercased()] ?? "",
+                pinnedReviewers: pinned[name.lowercased()] ?? ""
             )
         }
 
@@ -193,6 +197,14 @@ final class SettingsModel: ObservableObject {
         AppDefaults.setTagPatterns(patterns, defaults)
         // No poll: this is one keystroke of a glob being typed, and `release-*` would be
         // five polls against four patterns nobody meant. The close does it once.
+    }
+
+    /// The repository's pinned reviewers, as typed. Like the tag pattern, it is stored on
+    /// every keystroke and the panel picks it up when the window closes.
+    func setPinnedReviewers(_ text: String, for name: String) {
+        guard let index = repositories.firstIndex(where: { $0.name == name }) else { return }
+        repositories[index].pinnedReviewers = text
+        AppDefaults.setPinnedReviewerText(text, for: name, defaults)
     }
 
     /// The pattern actually in force for a repository, for the field's placeholder.

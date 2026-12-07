@@ -179,6 +179,19 @@ struct PRRowView: View {
 
     private var trailing: some View {
         HStack(spacing: Tokens.Row.gap) {
+            if !row.pinnedReviewers.isEmpty {
+                PinnedReviewersView(reviewers: row.pinnedReviewers, haloColor: haloColor)
+                    .opacity(contentOpacity)
+                if !row.reviewers.isEmpty {
+                    Rectangle()
+                        .fill(Tokens.textTertiary.color.opacity(0.35))
+                        .frame(width: 1, height: Tokens.Row.pinnedSeparatorHeight)
+                        .padding(.leading, Tokens.Row.pinnedSeparatorLeading)
+                        .padding(.trailing, Tokens.Row.pinnedSeparatorTrailing)
+                        .opacity(contentOpacity)
+                        .accessibilityHidden(true)
+                }
+            }
             if !row.reviewers.isEmpty {
                 ReviewerAvatarsView(
                     reviewers: row.reviewers,

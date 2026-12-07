@@ -89,6 +89,12 @@ public enum PanelPresentationReport {
         return " collapsed=[\(entries)] label=\(quoted(overview.label))"
     }
 
+    private static func pinned(_ badges: [ReviewerBadge]) -> String {
+        badges
+            .map { "\($0.initials):\($0.isOnPullRequest ? $0.tone.rawValue : "absent")" }
+            .joined(separator: ",")
+    }
+
     private static func render(_ row: RowPresentation) -> String {
         let reviewers = row.reviewers
             .map { "\($0.initials):\($0.tone.rawValue)" }
@@ -101,6 +107,8 @@ public enum PanelPresentationReport {
             + " unread=\(row.isUnread)"
             + " spine=\(spine(row.spine))"
             + " track=\(row.segments.map(\.rawValue).joined(separator: "|"))"
+            // Only when something is pinned, so every golden without pins is untouched.
+            + (row.pinnedReviewers.isEmpty ? "" : " pinned=[\(pinned(row.pinnedReviewers))]")
             + " reviewers=[\(reviewers)]+\(row.overflowReviewers)"
             + " dismissible=\(row.isDismissible)"
             // Only on a collapsed row, so the goldens of every fixture without one are

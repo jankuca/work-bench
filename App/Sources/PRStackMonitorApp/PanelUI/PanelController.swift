@@ -402,7 +402,10 @@ final class PanelController: ObservableObject {
             status: status,
             now: clock(),
             syncProgress: syncProgress,
-            collapsed: local.collapsedHeadings
+            collapsed: local.collapsedHeadings,
+            // Read at each rebuild rather than held: Settings writes it, and closing that
+            // window rebuilds, so an edit shows the moment the window goes away.
+            pinnedReviewers: AppDefaults.pinnedReviewers()
         )
     }
 
@@ -874,7 +877,10 @@ final class PanelController: ObservableObject {
             status: status,
             now: now,
             syncProgress: syncProgress,
-            collapsed: local.collapsedHeadings
+            collapsed: local.collapsedHeadings,
+            // Read at each rebuild rather than held: Settings writes it, and closing that
+            // window rebuilds, so an edit shows the moment the window goes away.
+            pinnedReviewers: AppDefaults.pinnedReviewers()
         )
         events.publish(
             connection + derived.events,
