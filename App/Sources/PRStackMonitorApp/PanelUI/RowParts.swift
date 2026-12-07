@@ -132,9 +132,8 @@ struct ReleaseTrackView: View {
 
 /// Reviewer avatars, overlapping by 2 pt, each ringed in that reviewer's own state.
 ///
-/// Initials over a login-derived colour rather than the fetched image. At M3 there is no
-/// image cache, and this is the fallback that has to exist anyway — an avatar URL that
-/// 404s or a reviewer with no picture set.
+/// The reviewer's GitHub picture, with initials over a login-derived colour underneath
+/// while it loads and in its place when there is none or it fails (``AvatarImage``).
 struct ReviewerAvatarsView: View {
     var reviewers: [ReviewerBadge]
     var overflow: Int
@@ -160,11 +159,13 @@ struct ReviewerAvatarsView: View {
     }
 
     private func avatar(_ reviewer: ReviewerBadge) -> some View {
-        Text(reviewer.initials)
-            .font(Tokens.text(8.5, .semibold))
-            .foregroundStyle(Color.white)
-            .frame(width: Tokens.Row.avatar, height: Tokens.Row.avatar)
-            .background(Circle().fill(AvatarPalette.color(for: reviewer.login)))
+        AvatarImage(url: reviewer.avatarURL, size: Tokens.Row.avatar) {
+            Text(reviewer.initials)
+                .font(Tokens.text(8.5, .semibold))
+                .foregroundStyle(Color.white)
+                .frame(width: Tokens.Row.avatar, height: Tokens.Row.avatar)
+                .background(Circle().fill(AvatarPalette.color(for: reviewer.login)))
+        }
             .overlay(Circle().strokeBorder(haloColor, lineWidth: 1))
             .background(
                 Circle()
@@ -220,11 +221,13 @@ struct PinnedReviewersView: View {
                     )
             )
             .overlay(alignment: .bottomTrailing) {
-                Text(reviewer.initials)
-                    .font(Tokens.text(6, .bold))
-                    .foregroundStyle(Color.white)
-                    .frame(width: Tokens.Row.pinnedBadge, height: Tokens.Row.pinnedBadge)
-                    .background(Circle().fill(AvatarPalette.color(for: reviewer.login)))
+                AvatarImage(url: reviewer.avatarURL, size: Tokens.Row.pinnedBadge) {
+                    Text(reviewer.initials)
+                        .font(Tokens.text(6, .bold))
+                        .foregroundStyle(Color.white)
+                        .frame(width: Tokens.Row.pinnedBadge, height: Tokens.Row.pinnedBadge)
+                        .background(Circle().fill(AvatarPalette.color(for: reviewer.login)))
+                }
                     .background(
                         Circle()
                             .fill(haloColor)

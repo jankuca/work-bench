@@ -372,6 +372,7 @@ final class RowPresentationTests: XCTestCase {
         XCTAssertEqual(presented.pinnedReviewers.first?.tone, .neutral)
         XCTAssertEqual(presented.pinnedReviewers.first?.isOnPullRequest, false)
         XCTAssertEqual(presented.pinnedReviewers.first?.initials, "JN")
+        XCTAssertEqual(presented.pinnedReviewers.first?.avatarURL?.absoluteString, "https://github.com/jan-novak.png")
         XCTAssertEqual(presented.reviewers.map(\.login), ["mkovac"])
     }
 
@@ -383,6 +384,12 @@ final class RowPresentationTests: XCTestCase {
 
         XCTAssertTrue(presented.pinnedReviewers.isEmpty)
         XCTAssertEqual(presented.reviewers.map(\.login), ["jan-novak"])
+    }
+
+    func testProfilePictureURLRejectsAnythingButALogin() {
+        XCTAssertNil(ReviewerBadge.profilePictureURL(for: "../etc"))
+        XCTAssertNil(ReviewerBadge.profilePictureURL(for: ""))
+        XCTAssertEqual(ReviewerBadge.profilePictureURL(for: "a-b1")?.absoluteString, "https://github.com/a-b1.png")
     }
 
     func testPinnedReviewerTextParsing() {

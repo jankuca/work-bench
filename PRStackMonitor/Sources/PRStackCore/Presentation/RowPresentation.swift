@@ -145,8 +145,8 @@ public enum MetaToken: Hashable, Sendable {
 
 // MARK: - Reviewers
 
-/// One avatar. The image is not fetched at M3 — initials over a login-derived colour
-/// index stand in, which is also the fallback when a fetch fails later.
+/// One avatar: the picture at ``avatarURL`` where there is one, with initials over a
+/// login-derived colour as the fallback while it loads or when it fails.
 public struct ReviewerBadge: Hashable, Sendable {
     public var login: String
     public var initials: String
@@ -164,6 +164,16 @@ public struct ReviewerBadge: Hashable, Sendable {
         self.avatarURL = avatarURL
         self.tone = tone
         self.isOnPullRequest = isOnPullRequest
+    }
+
+    /// GitHub's picture for a login the pull request did not report one for — a pinned
+    /// reviewer nobody has asked yet. `github.com/<login>.png` redirects to the same image
+    /// the API would have returned. Nil for anything that is not a plausible login, so a
+    /// typo in Settings cannot become an arbitrary path.
+    public static func profilePictureURL(for login: String) -> URL? {
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-"))
+        guard !login.isEmpty, login.unicodeScalars.allSatisfy(allowed.contains) else { return nil }
+        return URL(string: "https://github.com/\(login).png")
     }
 
     /// Up to two letters. Login parts win over raw prefixes, so `jan-kuca` reads `JK`
@@ -673,7 +683,7 @@ public struct RowPresentation: Equatable, Sendable {
             byLogin[login.lowercased()] ?? ReviewerBadge(
                 login: login,
                 initials: ReviewerBadge.initials(for: login),
-                avatarURL: nil,
+                avatarURL: ReviewerBadge.profilePictureURL(for: login),
                 tone: .neutral,
                 isOnPullRequest: false
             )
