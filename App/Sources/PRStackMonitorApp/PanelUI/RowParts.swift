@@ -221,7 +221,7 @@ struct PinnedReviewersView: View {
             )
             .overlay(alignment: .bottomTrailing) {
                 Text(reviewer.initials)
-                    .font(Tokens.text(5.5, .bold))
+                    .font(Tokens.text(6, .bold))
                     .foregroundStyle(Color.white)
                     .frame(width: Tokens.Row.pinnedBadge, height: Tokens.Row.pinnedBadge)
                     .background(Circle().fill(AvatarPalette.color(for: reviewer.login)))
