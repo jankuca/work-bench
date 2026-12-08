@@ -157,19 +157,40 @@ public struct ReviewerBadge: Hashable, Sendable {
     /// False only for a pinned reviewer who has neither reviewed nor been asked — the one
     /// kind of badge that stands for nobody on the pull request itself.
     public var isOnPullRequest: Bool
+    /// What the reviewer actually did, for words rather than colour: ``tone`` folds three
+    /// states into neutral and greys changes-requested on a snoozed row. Nil when unknown.
+    public var state: ReviewState?
 
-    public init(login: String, initials: String, avatarURL: URL?, tone: StatusTone, isOnPullRequest: Bool = true) {
+    public init(
+        login: String,
+        initials: String,
+        avatarURL: URL?,
+        tone: StatusTone,
+        isOnPullRequest: Bool = true,
+        state: ReviewState? = nil
+    ) {
         self.login = login
         self.initials = initials
         self.avatarURL = avatarURL
         self.tone = tone
         self.isOnPullRequest = isOnPullRequest
+        self.state = state
     }
 
     /// `login approved`, `login not requested` — how a pinned reviewer is read aloud and
     /// listed in the `+N` tooltip.
     public var pinnedDescription: String {
-        isOnPullRequest ? "\(login) \(tone.rawValue)" : "\(login) not requested"
+        guard isOnPullRequest else { return "\(login) not requested" }
+        let described: String
+        switch state {
+        case .approved: described = "approved"
+        case .changesRequested: described = "requested changes"
+        case .commented: described = "commented"
+        case .dismissed: described = "review dismissed"
+        case .requested, .pending: described = "review requested"
+        case nil: described = "reviewing"
+        }
+        return "\(login) \(described)"
     }
 
     /// GitHub's picture for a login the pull request did not report one for — a pinned
@@ -671,7 +692,8 @@ public struct RowPresentation: Equatable, Sendable {
                     login: review.login,
                     initials: ReviewerBadge.initials(for: review.login),
                     avatarURL: review.avatarURL,
-                    tone: isSnoozed && review.state == .changesRequested ? .neutral : StatusTone(review.state)
+                    tone: isSnoozed && review.state == .changesRequested ? .neutral : StatusTone(review.state),
+                    state: review.state
                 )
             )
         }
