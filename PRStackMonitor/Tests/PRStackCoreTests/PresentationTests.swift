@@ -370,6 +370,9 @@ final class RowPresentationTests: XCTestCase {
 
         XCTAssertEqual(presented.pinnedReviewers.map(\.login), Array(logins.prefix(RowPresentation.pinnedLimit)))
         XCTAssertEqual(presented.overflowPinnedReviewers, 6 - RowPresentation.pinnedLimit)
+        XCTAssertEqual(presented.overflowPinned.map(\.login), ["user5", "user6"])
+        // The folded ones are still read aloud, by name and state.
+        XCTAssertTrue(presented.accessibilityLabel.contains("user6 not requested"))
     }
 
     func testPinnedReviewerAbsentFromThePullRequestIsNeutral() throws {

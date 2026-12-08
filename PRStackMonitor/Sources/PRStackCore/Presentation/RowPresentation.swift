@@ -166,6 +166,12 @@ public struct ReviewerBadge: Hashable, Sendable {
         self.isOnPullRequest = isOnPullRequest
     }
 
+    /// `login approved`, `login not requested` — how a pinned reviewer is read aloud and
+    /// listed in the `+N` tooltip.
+    public var pinnedDescription: String {
+        isOnPullRequest ? "\(login) \(tone.rawValue)" : "\(login) not requested"
+    }
+
     /// GitHub's picture for a login the pull request did not report one for — a pinned
     /// reviewer nobody has asked yet. `github.com/<login>.png` redirects to the same image
     /// the API would have returned. Nil for anything that is not a plausible login, so a
@@ -243,8 +249,10 @@ public struct RowPresentation: Equatable, Sendable {
     /// listed them, present whether or not the pull request has them. Drawn first, as
     /// solid status circles, and never counted against ``avatarLimit``.
     public var pinnedReviewers: [ReviewerBadge]
-    /// Pinned reviewers past ``pinnedLimit``, rendered as `+2` after the pinned circles.
-    public var overflowPinnedReviewers: Int
+    /// Pinned reviewers past ``pinnedLimit``, in pinned order. Drawn only as `+2`, but
+    /// kept whole so the count's tooltip and the row's VoiceOver label can name them.
+    public var overflowPinned: [ReviewerBadge]
+    public var overflowPinnedReviewers: Int { overflowPinned.count }
     /// Everyone else, pinned reviewers removed.
     public var reviewers: [ReviewerBadge]
     /// Reviewers past ``avatarLimit``, rendered as `+2`.
@@ -281,7 +289,7 @@ public struct RowPresentation: Equatable, Sendable {
         spine: SpineDraw,
         meta: [MetaToken],
         pinnedReviewers: [ReviewerBadge] = [],
-        overflowPinnedReviewers: Int = 0,
+        overflowPinned: [ReviewerBadge] = [],
         reviewers: [ReviewerBadge],
         overflowReviewers: Int,
         segments: [SegmentState],
@@ -303,7 +311,7 @@ public struct RowPresentation: Equatable, Sendable {
         self.spine = spine
         self.meta = meta
         self.pinnedReviewers = pinnedReviewers
-        self.overflowPinnedReviewers = overflowPinnedReviewers
+        self.overflowPinned = overflowPinned
         self.reviewers = reviewers
         self.overflowReviewers = overflowReviewers
         self.segments = segments
@@ -339,14 +347,11 @@ public struct RowPresentation: Equatable, Sendable {
         parts.append(contentsOf: meta.map(\.text))
         // The pinned circles are the one part of the trailing cluster the user asked to
         // always see, so they are read too; the row is one element and would hide them.
-        if !pinnedReviewers.isEmpty {
-            let pinned = pinnedReviewers.map { reviewer in
-                reviewer.isOnPullRequest
-                    ? "\(reviewer.login) \(reviewer.tone.rawValue)"
-                    : "\(reviewer.login) not requested"
-            }
-            let more = overflowPinnedReviewers > 0 ? ", and \(overflowPinnedReviewers) more" : ""
-            parts.append("pinned: " + pinned.joined(separator: ", ") + more)
+        // Every pinned reviewer, the ones folded into `+N` included: the count is all the
+        // eye gets, but the ear has no tooltip to hover for the rest.
+        let allPinned = pinnedReviewers + overflowPinned
+        if !allPinned.isEmpty {
+            parts.append("pinned: " + allPinned.map(\.pinnedDescription).joined(separator: ", "))
         }
         if isUnread { parts.append("unread") }
         return parts.joined(separator: ", ")
@@ -389,7 +394,7 @@ public struct RowPresentation: Equatable, Sendable {
             spine: SpineDraw(row.spine),
             meta: metaTokens(row: row, tone: tone, showsRepoName: showsRepoName, now: now),
             pinnedReviewers: Array(pinnedReviewers.prefix(pinnedLimit)),
-            overflowPinnedReviewers: max(0, pinnedReviewers.count - pinnedLimit),
+            overflowPinned: Array(pinnedReviewers.dropFirst(pinnedLimit)),
             reviewers: Array(reviewers.prefix(avatarLimit)),
             overflowReviewers: max(0, reviewers.count - avatarLimit),
             segments: segments(for: row, isSnoozed: isSnoozed),

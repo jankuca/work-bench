@@ -182,7 +182,7 @@ struct PRRowView: View {
             if !row.pinnedReviewers.isEmpty {
                 PinnedReviewersView(
                     reviewers: row.pinnedReviewers,
-                    overflow: row.overflowPinnedReviewers,
+                    overflow: row.overflowPinned,
                     haloColor: haloColor
                 )
                     .opacity(contentOpacity)
