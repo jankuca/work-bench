@@ -132,9 +132,8 @@ struct ReleaseTrackView: View {
 
 /// Reviewer avatars, overlapping by 2 pt, each ringed in that reviewer's own state.
 ///
-/// Initials over a login-derived colour rather than the fetched image. At M3 there is no
-/// image cache, and this is the fallback that has to exist anyway — an avatar URL that
-/// 404s or a reviewer with no picture set.
+/// The reviewer's GitHub picture, with initials over a login-derived colour underneath
+/// while it loads and in its place when there is none or it fails (``AvatarImage``).
 struct ReviewerAvatarsView: View {
     var reviewers: [ReviewerBadge]
     var overflow: Int
@@ -160,11 +159,13 @@ struct ReviewerAvatarsView: View {
     }
 
     private func avatar(_ reviewer: ReviewerBadge) -> some View {
-        Text(reviewer.initials)
-            .font(Tokens.text(8.5, .semibold))
-            .foregroundStyle(Color.white)
-            .frame(width: Tokens.Row.avatar, height: Tokens.Row.avatar)
-            .background(Circle().fill(AvatarPalette.color(for: reviewer.login)))
+        AvatarImage(url: reviewer.avatarURL, size: Tokens.Row.avatar) {
+            Text(reviewer.initials)
+                .font(Tokens.text(8.5, .semibold))
+                .foregroundStyle(Color.white)
+                .frame(width: Tokens.Row.avatar, height: Tokens.Row.avatar)
+                .background(Circle().fill(AvatarPalette.color(for: reviewer.login)))
+        }
             .overlay(Circle().strokeBorder(haloColor, lineWidth: 1))
             .background(
                 Circle()
@@ -178,6 +179,110 @@ struct ReviewerAvatarsView: View {
         guard !reviewers.isEmpty else { return "no reviewers" }
         let described = reviewers.map { "\($0.login) \($0.tone.rawValue)" }.joined(separator: ", ")
         return overflow > 0 ? described + ", and \(overflow) more" : described
+    }
+}
+
+/// The repository's pinned reviewers: a solid circle in each one's review state, with a
+/// white check, cross or dash, and their initials on a small badge at the bottom right.
+///
+/// Solid rather than ringed so the two groups never read as one: these are the people the
+/// user always wants an answer from, and an empty grey circle is that answer still missing.
+/// The glyph carries the state for anyone who cannot tell the fills apart.
+struct PinnedReviewersView: View {
+    var reviewers: [ReviewerBadge]
+    /// Pinned reviewers past ``RowPresentation/pinnedLimit``, drawn as `+N` and named in
+    /// its tooltip.
+    var overflow: [ReviewerBadge] = []
+    /// The row background, for the halo that cuts each badge out of its circle.
+    var haloColor: Color
+
+    var body: some View {
+        HStack(spacing: Tokens.Row.pinnedSpacing) {
+            ForEach(Array(reviewers.enumerated()), id: \.offset) { item in
+                circle(item.element)
+                    // Earlier badges over later circles, which is the direction they reach.
+                    .zIndex(Double(reviewers.count - item.offset))
+            }
+            if !overflow.isEmpty {
+                Text("+\(overflow.count)")
+                    .font(Tokens.text(9, .semibold))
+                    .foregroundStyle(Tokens.textTertiary.color)
+                    // Clear of the last circle's badge, which hangs into this gap.
+                    .padding(.leading, Tokens.Row.pinnedBadgeOverhang)
+                    .help(overflow.map(\.pinnedDescription).joined(separator: "\n"))
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(label)
+    }
+
+    private func circle(_ reviewer: ReviewerBadge) -> some View {
+        Circle()
+            .fill(Tokens.foreground(reviewer.tone))
+            .frame(width: Tokens.Row.avatar, height: Tokens.Row.avatar)
+            .overlay(
+                PinnedGlyph(tone: reviewer.tone)
+                    .stroke(
+                        Color.white,
+                        style: StrokeStyle(
+                            lineWidth: Tokens.Row.pinnedGlyphStroke,
+                            lineCap: .round,
+                            lineJoin: .round
+                        )
+                    )
+            )
+            .overlay(alignment: .bottomTrailing) {
+                AvatarImage(url: reviewer.avatarURL, size: Tokens.Row.pinnedBadge) {
+                    Text(reviewer.initials)
+                        .font(Tokens.text(6, .bold))
+                        .foregroundStyle(Color.white)
+                        .frame(width: Tokens.Row.pinnedBadge, height: Tokens.Row.pinnedBadge)
+                        .background(Circle().fill(AvatarPalette.color(for: reviewer.login)))
+                }
+                    .background(
+                        Circle()
+                            .fill(haloColor)
+                            .padding(-Tokens.Row.pinnedBadgeHalo)
+                    )
+                    .offset(
+                        x: Tokens.Row.pinnedBadgeOverhang,
+                        y: Tokens.Row.pinnedBadgeOverhang
+                    )
+            }
+            .help(reviewer.login)
+    }
+
+    private var label: String {
+        "pinned: " + (reviewers + overflow).map(\.pinnedDescription).joined(separator: ", ")
+    }
+}
+
+/// The check, cross or dash inside a pinned reviewer's circle, drawn as paths in an 18 pt
+/// box so all three take the same stroke.
+struct PinnedGlyph: Shape {
+    var tone: StatusTone
+
+    func path(in rect: CGRect) -> Path {
+        let scale = min(rect.width, rect.height) / 18
+        func point(_ x: CGFloat, _ y: CGFloat) -> CGPoint {
+            CGPoint(x: rect.minX + x * scale, y: rect.minY + y * scale)
+        }
+        var path = Path()
+        switch tone {
+        case .success:
+            path.move(to: point(5.6, 9.3))
+            path.addLine(to: point(7.9, 11.6))
+            path.addLine(to: point(12.4, 6.7))
+        case .danger:
+            path.move(to: point(6.4, 6.4))
+            path.addLine(to: point(11.6, 11.6))
+            path.move(to: point(11.6, 6.4))
+            path.addLine(to: point(6.4, 11.6))
+        default:
+            path.move(to: point(6, 9))
+            path.addLine(to: point(12, 9))
+        }
+        return path
     }
 }
 

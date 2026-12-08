@@ -10,12 +10,13 @@ final class RowPresentationTests: XCTestCase {
     private func present(
         _ pullRequest: PullRequest,
         local: LocalState = .empty,
-        showsRepoName: Bool = false
+        showsRepoName: Bool = false,
+        pinned: PinnedReviewers = .none
     ) throws -> RowPresentation {
         let snapshot = RawSnapshot(viewerLogin: "viewer", pullRequests: [pullRequest])
         let model = Derivation.derive(snapshot: snapshot, local: local, now: now)
         let row = try XCTUnwrap(model.row(pullRequest.id))
-        return RowPresentation.make(row: row, showsRepoName: showsRepoName, now: now)
+        return RowPresentation.make(row: row, showsRepoName: showsRepoName, now: now, pinned: pinned)
     }
 
     private func pullRequest(
@@ -335,6 +336,80 @@ final class RowPresentationTests: XCTestCase {
         XCTAssertEqual(presented.reviewers[1].tone, .danger)
         XCTAssertEqual(presented.reviewers[2].tone, .neutral)
         XCTAssertEqual(presented.overflowReviewers, 1)
+    }
+
+    // MARK: - Pinned reviewers
+
+    func testPinnedReviewersLeadInPinnedOrderAndLeaveTheRest() throws {
+        var pr = pullRequest(number: 510)
+        pr.reviews = [
+            ReviewerState(login: "mkovac", state: .approved),
+            ReviewerState(login: "Petra-S", state: .changesRequested),
+            ReviewerState(login: "jan-novak", state: .approved),
+            ReviewerState(login: "a1", state: .requested),
+            ReviewerState(login: "b2", state: .requested),
+            ReviewerState(login: "c3", state: .requested)
+        ]
+        let pinned = PinnedReviewers(["Acme/Web": "@jan-novak, petra-s"])
+
+        let presented = try present(pr, pinned: pinned)
+
+        XCTAssertEqual(presented.pinnedReviewers.map(\.login), ["jan-novak", "Petra-S"])
+        XCTAssertEqual(presented.pinnedReviewers.map(\.tone), [.success, .danger])
+        XCTAssertTrue(presented.pinnedReviewers.allSatisfy(\.isOnPullRequest))
+        XCTAssertEqual(presented.pinnedReviewers.map(\.pinnedDescription), ["jan-novak approved", "Petra-S requested changes"])
+        // Pinned reviewers do not use up the avatar limit: the others still get three.
+        XCTAssertEqual(presented.reviewers.map(\.login), ["mkovac", "a1", "b2"])
+        XCTAssertEqual(presented.overflowReviewers, 1)
+    }
+
+    func testLongPinnedListsOverflowPastTheLimit() throws {
+        let pr = pullRequest(number: 513)
+        let logins = (1...6).map { "user\($0)" }
+
+        let presented = try present(pr, pinned: PinnedReviewers(["acme/web": logins.joined(separator: ",")]))
+
+        XCTAssertEqual(presented.pinnedReviewers.map(\.login), Array(logins.prefix(RowPresentation.pinnedLimit)))
+        XCTAssertEqual(presented.overflowPinnedReviewers, 6 - RowPresentation.pinnedLimit)
+        XCTAssertEqual(presented.overflowPinned.map(\.login), ["user5", "user6"])
+        // The folded ones are still read aloud, by name and state.
+        XCTAssertTrue(presented.accessibilityLabel.contains("user6 not requested"))
+    }
+
+    func testPinnedReviewerAbsentFromThePullRequestIsNeutral() throws {
+        var pr = pullRequest(number: 511)
+        pr.reviews = [ReviewerState(login: "mkovac", state: .approved)]
+
+        let presented = try present(pr, pinned: PinnedReviewers(["acme/web": "jan-novak"]))
+
+        XCTAssertEqual(presented.pinnedReviewers.map(\.login), ["jan-novak"])
+        XCTAssertEqual(presented.pinnedReviewers.first?.tone, .neutral)
+        XCTAssertEqual(presented.pinnedReviewers.first?.isOnPullRequest, false)
+        XCTAssertEqual(presented.pinnedReviewers.first?.initials, "JN")
+        XCTAssertEqual(presented.pinnedReviewers.first?.avatarURL?.absoluteString, "https://github.com/jan-novak.png")
+        XCTAssertEqual(presented.reviewers.map(\.login), ["mkovac"])
+    }
+
+    func testPinnedReviewersApplyOnlyToTheirRepository() throws {
+        var pr = pullRequest(number: 512, repo: "acme/infra")
+        pr.reviews = [ReviewerState(login: "jan-novak", state: .approved)]
+
+        let presented = try present(pr, pinned: PinnedReviewers(["acme/web": "jan-novak"]))
+
+        XCTAssertTrue(presented.pinnedReviewers.isEmpty)
+        XCTAssertEqual(presented.reviewers.map(\.login), ["jan-novak"])
+    }
+
+    func testProfilePictureURLRejectsAnythingButALogin() {
+        XCTAssertNil(ReviewerBadge.profilePictureURL(for: "../etc"))
+        XCTAssertNil(ReviewerBadge.profilePictureURL(for: ""))
+        XCTAssertEqual(ReviewerBadge.profilePictureURL(for: "a-b1")?.absoluteString, "https://github.com/a-b1.png")
+    }
+
+    func testPinnedReviewerTextParsing() {
+        XCTAssertEqual(PinnedReviewers.parse(" @a, b  c,,\nA ,d,"), ["a", "b", "c", "d"])
+        XCTAssertEqual(PinnedReviewers.parse("  , "), [])
+        XCTAssertTrue(PinnedReviewers(["acme/web": " , "]).byRepository.isEmpty)
     }
 
     func testInitialsFallBackToThePrefixWhenTheLoginHasOnePart() {
