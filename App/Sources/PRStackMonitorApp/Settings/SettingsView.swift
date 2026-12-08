@@ -320,10 +320,7 @@ struct PanelSettingsView: View {
             Section {
                 Text("A panel left open keeps polling at the open cadence — every 30 seconds "
                      + "— for as long as it is on screen, because what it is on screen for is "
-                     + "being current. Anything arriving while you are in another app still "
-                     + "lights the menu bar and still gets its unread dot; clicking back into "
-                     + "the panel clears the menu bar and leaves the dots to be read, and "
-                     + "looking away again clears those. Each visit is an open.")
+                     + "being current.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)

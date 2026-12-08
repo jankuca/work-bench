@@ -67,7 +67,6 @@ public enum PanelPresentationReport {
         if panel.footer.isSyncing { footer.append("syncing=true") }
         if let error = panel.footer.errorMessage { footer.append("error=\(quoted(error))") }
         if let linear = panel.footer.linearNote { footer.append("linear=\(quoted(linear))") }
-        footer.append("markAllRead=\(panel.footer.showsMarkAllRead)")
         lines.append(footer.joined(separator: " "))
         return lines.joined(separator: "\n") + "\n"
     }
@@ -104,7 +103,6 @@ public enum PanelPresentationReport {
             + " emphasis=\(row.emphasis.rawValue)"
             + " chip=\(row.chipTone.rawValue)/\(row.chipGlyph.rawValue)"
             + " tint=\(row.isTinted)"
-            + " unread=\(row.isUnread)"
             + " spine=\(spine(row.spine))"
             + " track=\(row.segments.map(\.rawValue).joined(separator: "|"))"
             // Only when something is pinned, so every golden without pins is untouched.

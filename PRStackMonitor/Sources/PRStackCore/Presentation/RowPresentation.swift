@@ -198,13 +198,11 @@ public struct CollapsedMember: Hashable, Sendable {
     public var id: PRID
     public var title: String
     public var url: URL
-    public var isUnread: Bool
 
-    public init(id: PRID, title: String, url: URL, isUnread: Bool) {
+    public init(id: PRID, title: String, url: URL) {
         self.id = id
         self.title = title
         self.url = url
-        self.isUnread = isUnread
     }
 
     /// `#1402 Title`, truncated the way the snooze submenus truncate.
@@ -228,12 +226,8 @@ public struct RowPresentation: Equatable, Sendable {
     public var title: String
     public var emphasis: TitleEmphasis
     public var url: URL
-    /// The indigo gutter dot. The 5 pt gutter is reserved either way, so rows never
-    /// shift when this flips.
-    public var isUnread: Bool
-    /// The warm row tint. Attention and nothing else — snooze suppresses it, and unread
-    /// never causes it (IMPLEMENTATION_PLAN §5; the tint is the panel's only "act on
-    /// this" signal, and spending it on "something changed" would make it mean neither).
+    /// The warm row tint. Attention and nothing else — snooze suppresses it
+    /// (IMPLEMENTATION_PLAN §5; the tint is the panel's only "act on this" signal).
     public var isTinted: Bool
     public var chipTone: StatusTone
     public var chipGlyph: ChipGlyph
@@ -274,7 +268,6 @@ public struct RowPresentation: Equatable, Sendable {
         title: String,
         emphasis: TitleEmphasis,
         url: URL,
-        isUnread: Bool,
         isTinted: Bool,
         chipTone: StatusTone,
         chipGlyph: ChipGlyph,
@@ -296,7 +289,6 @@ public struct RowPresentation: Equatable, Sendable {
         self.title = title
         self.emphasis = emphasis
         self.url = url
-        self.isUnread = isUnread
         self.isTinted = isTinted
         self.chipTone = chipTone
         self.chipGlyph = chipGlyph
@@ -319,10 +311,10 @@ public struct RowPresentation: Equatable, Sendable {
     public var isCollapsed: Bool { !collapsedMembers.isEmpty }
 
     /// Every pull request the row's actions apply to: the folded members of a collapsed
-    /// row, or the row's own pull request. `Mark read`, `Wake` and `Snooze` act on all of
-    /// them — a collapsed row that woke only the one it is named after would leave the rest
-    /// asleep behind a row that no longer says they are there. Opening is the exception:
-    /// it opens the bottom-most, and marks only that one read.
+    /// row, or the row's own pull request. `Wake` and `Snooze` act on all of them — a
+    /// collapsed row that woke only the one it is named after would leave the rest asleep
+    /// behind a row that no longer says they are there. Opening is the exception: it opens
+    /// the bottom-most.
     public var memberIDs: [PRID] {
         isCollapsed ? collapsedMembers.map(\.id) : [id]
     }
@@ -348,7 +340,6 @@ public struct RowPresentation: Equatable, Sendable {
             let more = overflowPinnedReviewers > 0 ? ", and \(overflowPinnedReviewers) more" : ""
             parts.append("pinned: " + pinned.joined(separator: ", ") + more)
         }
-        if isUnread { parts.append("unread") }
         return parts.joined(separator: ", ")
     }
 
@@ -380,7 +371,6 @@ public struct RowPresentation: Equatable, Sendable {
             title: pullRequest.title,
             emphasis: emphasis(for: row),
             url: pullRequest.url,
-            isUnread: row.isUnread,
             isTinted: row.isAttention,
             chipTone: tone,
             // The bar is "waiting on something else", which is what a snooze is. The slash a
@@ -417,8 +407,8 @@ public struct RowPresentation: Equatable, Sendable {
     /// The number is the one thing of the bottom-most's the row does not show: the phrase
     /// says `3 snoozed` in its place, and a number would read as though the row were one
     /// pull request with a count beside it. The age is the newest of the members', because
-    /// the row stands for all of them — paired with the unread dot, which is lit by any of
-    /// them, it is how a change to a layer that has no row of its own still shows.
+    /// the row stands for all of them, so a change to a layer that has no row of its own
+    /// still shows.
     ///
     /// No reviewers and no release track: a snoozed row already greys both out, and
     /// three pull requests' worth of either would be noise on the row meant to remove it.
@@ -445,7 +435,6 @@ public struct RowPresentation: Equatable, Sendable {
             title: pullRequest.title,
             emphasis: .dim,
             url: pullRequest.url,
-            isUnread: rows.contains(where: \.isUnread),
             isTinted: false,
             chipTone: .neutral,
             chipGlyph: .bar,
@@ -467,8 +456,7 @@ public struct RowPresentation: Equatable, Sendable {
                 CollapsedMember(
                     id: row.id,
                     title: row.pullRequest.title,
-                    url: row.pullRequest.url,
-                    isUnread: row.isUnread
+                    url: row.pullRequest.url
                 )
             }
         )
@@ -517,8 +505,7 @@ public struct RowPresentation: Equatable, Sendable {
     ///
     /// Design 2a shows `3 new comments` on one row, which this does not reproduce:
     /// comment activity is not a ``RowStatus`` and a second phrase would break the
-    /// single-status rule (§2). The gutter dot already says something changed, and the
-    /// pull request page says what.
+    /// single-status rule (§2). The pull request page says what changed.
     static func phrase(for row: PanelRow) -> String {
         // Snoozed is the status the row shows while it sleeps. A conflict or a red check
         // under it is not news the user asked to hear, and the phrase is the one place on

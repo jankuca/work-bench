@@ -1,17 +1,17 @@
 header title="Pull requests" summary="5 in review" refreshing=false attention=0
 section heading="Platform" count=5 muted=false clearAll=-
   subsection heading="Preview" count=1
-    row id=acme/billing#1420 title="Loose, Preview ticket" emphasis=normal chip=neutral/dot tint=false unread=true spine=none track=empty|empty|empty reviewers=[]+0 dismissible=false
+    row id=acme/billing#1420 title="Loose, Preview ticket" emphasis=normal chip=neutral/dot tint=false spine=none track=empty|empty|empty reviewers=[]+0 dismissible=false
       meta num(#1420) phrase(in review|neutral) age(1d) issue(PLT-1420)
   subsection heading="Alpha" count=2
-    row id=acme/billing#1401 title="Stack top, GA ticket" emphasis=dim chip=neutral/bar tint=false unread=true spine=down track=empty|empty|empty reviewers=[]+0 dismissible=false
+    row id=acme/billing#1401 title="Stack top, GA ticket" emphasis=dim chip=neutral/bar tint=false spine=down track=empty|empty|empty reviewers=[]+0 dismissible=false
       meta num(#1401) phrase(waiting on #1400|neutral) age(1d) issue(PLT-1401)
-    row id=acme/billing#1400 title="Stack base, Alpha ticket" emphasis=normal chip=neutral/dot tint=false unread=true spine=up track=empty|empty|empty reviewers=[]+0 dismissible=false
+    row id=acme/billing#1400 title="Stack base, Alpha ticket" emphasis=normal chip=neutral/dot tint=false spine=up track=empty|empty|empty reviewers=[]+0 dismissible=false
       meta num(#1400) phrase(in review|neutral) age(1d) issue(PLT-1400)
   subsection heading="GA" count=1
-    row id=acme/billing#1410 title="Loose, GA ticket" emphasis=normal chip=neutral/dot tint=false unread=true spine=none track=empty|empty|empty reviewers=[]+0 dismissible=false
+    row id=acme/billing#1410 title="Loose, GA ticket" emphasis=normal chip=neutral/dot tint=false spine=none track=empty|empty|empty reviewers=[]+0 dismissible=false
       meta num(#1410) phrase(in review|neutral) age(1d) issue(PLT-1410)
   subsection heading="No milestone" count=1
-    row id=acme/billing#1430 title="Loose, no milestone" emphasis=normal chip=neutral/dot tint=false unread=true spine=none track=empty|empty|empty reviewers=[]+0 dismissible=false
+    row id=acme/billing#1430 title="Loose, no milestone" emphasis=normal chip=neutral/dot tint=false spine=none track=empty|empty|empty reviewers=[]+0 dismissible=false
       meta num(#1430) phrase(in review|neutral) age(1d) issue(PLT-1430)
-footer tone=success text="synced 34s ago" markAllRead=true
+footer tone=success text="synced 34s ago"

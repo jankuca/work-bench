@@ -20,14 +20,12 @@ public enum IconState: Hashable, Sendable {
     /// the menu bar is where the user finds that out without opening anything. A priority
     /// order between them would have to hide one of the two numbers that were asked for.
     case counts(ready: Int, attention: Int)
-    /// Glyph plus the indigo dot.
-    case unread
     /// Plain glyph.
     case idle
     /// Reserved — the design's amber pulsing "deploy in flight".
     ///
     /// Tags-only release tracking (IMPLEMENTATION_PLAN §3) has no input that produces it:
-    /// a tag either contains the merge commit or it does not. ``resolve(github:readyCount:attentionCount:unreadCount:)``
+    /// a tag either contains the merge commit or it does not. ``resolve(github:readyCount:attentionCount:)``
     /// never returns this case, and the drawing code keeps it so a future
     /// `DeploymentAPITracker` lights it up without touching the state machine.
     case inFlight
@@ -43,15 +41,10 @@ public enum IconState: Hashable, Sendable {
     ///
     /// Only GitHub's health is read. Linear being unreachable costs the panel its project
     /// headings and nothing else, which is a footer staleness condition (§4).
-    ///
-    /// **Green counts as something to say.** A ready pull request outranks unread activity
-    /// exactly as a red one does: both are states of the pull requests themselves, and the
-    /// dot only ever meant "something changed, look when you can".
     public static func resolve(
         github: SourceHealth,
         readyCount: Int,
-        attentionCount: Int,
-        unreadCount: Int
+        attentionCount: Int
     ) -> IconState {
         guard github.isConnected else { return .disconnected }
         // Negatives cannot arrive from derivation — both counts are `filter().count` — but
@@ -59,7 +52,6 @@ public enum IconState: Hashable, Sendable {
         let ready = max(0, readyCount)
         let attention = max(0, attentionCount)
         if ready > 0 || attention > 0 { return .counts(ready: ready, attention: attention) }
-        if unreadCount > 0 { return .unread }
         return .idle
     }
 
@@ -67,14 +59,11 @@ public enum IconState: Hashable, Sendable {
         resolve(
             github: status.github,
             readyCount: model.readyCount,
-            attentionCount: model.attentionCount,
-            // Snoozed rows keep their dots in the panel but stop lighting the menu bar.
-            unreadCount: model.awakeUnreadCount
+            attentionCount: model.attentionCount
         )
     }
 
-    /// Whether the icon is asking for something. Opening the panel clears unread and
-    /// never clears this.
+    /// Whether the icon is asking for something. Opening the panel never clears this.
     ///
     /// Only the red half. A green badge is a standing invitation, not a demand — and the
     /// PRD §5.2 invariant this backs ("a row that needs attention always has a matching
@@ -98,7 +87,6 @@ public enum IconState: Hashable, Sendable {
         switch self {
         case .disconnected: return "disconnected"
         case .counts(let ready, let attention): return "counts:ready=\(ready),attention=\(attention)"
-        case .unread: return "unread"
         case .idle: return "idle"
         case .inFlight: return "inFlight"
         }
@@ -123,7 +111,6 @@ public enum IconState: Hashable, Sendable {
                 parts.append("\(ready) ready to merge")
             }
             return (["Pull requests"] + parts).joined(separator: ", ")
-        case .unread: return "Pull requests, unread activity"
         case .idle: return "Pull requests"
         case .inFlight: return "Pull requests, release in flight"
         }

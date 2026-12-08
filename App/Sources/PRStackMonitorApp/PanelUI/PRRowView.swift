@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 import PRStackCore
 
-/// One row, left to right: unread gutter, status chip in the stack sleeve, title over
+/// One row, left to right: status chip in the stack sleeve, title over
 /// meta, reviewers, release track — and a ✕ on Done rows.
 ///
 /// The row makes no decisions. Which phrase, which tone, whether the repo name appears,
@@ -18,7 +18,6 @@ struct PRRowView: View {
 
     var onOpen: () -> Void = {}
     var onOpenIssue: (IssueRef) -> Void = { _ in }
-    var onMarkRead: () -> Void = {}
     var onSnooze: (SnoozeOption) -> Void = { _ in }
     var onWake: () -> Void = {}
     /// One layer of a collapsed row.
@@ -31,7 +30,6 @@ struct PRRowView: View {
 
     var body: some View {
         HStack(spacing: Tokens.Row.gap) {
-            unreadGutter
             chipColumn.opacity(contentOpacity)
             titleAndMeta.opacity(contentOpacity)
             trailing
@@ -69,9 +67,6 @@ struct PRRowView: View {
             // The rest of the row's actions, by the same rule and for the same reason: the
             // ⋯ menu and the right-click menu are both pointer targets, and combining the
             // row's children is what put them out of reach by ear.
-            if row.supports(.markRead) {
-                Button(RowAction.markRead.title, action: onMarkRead)
-            }
             if row.isSnoozed {
                 Button(row.wakeTitle, action: onWake)
             }
@@ -108,7 +103,7 @@ struct PRRowView: View {
     }
 
     /// A snoozed row is drawn lighter. Applied to the content columns, not the row: the
-    /// hover lift, the unread dot and the ⋯ button stay at full strength, so a snoozed row
+    /// hover lift and the ⋯ button stay at full strength, so a snoozed row
     /// under the pointer still reads as the row the keys will act on.
     private var contentOpacity: Double {
         row.isSnoozed ? Tokens.Row.snoozedOpacity : 1
@@ -136,16 +131,6 @@ struct PRRowView: View {
     }
 
     // MARK: - Columns
-
-    /// Reserved whether or not the dot is drawn, so marking a row read never moves the
-    /// column of titles.
-    private var unreadGutter: some View {
-        Circle()
-            .fill(row.isUnread ? Tokens.accent.color : Color.clear)
-            .frame(width: Tokens.Row.unreadDot, height: Tokens.Row.unreadDot)
-            .frame(width: Tokens.Row.unreadGutter)
-            .accessibilityHidden(true)
-    }
 
     private var chipColumn: some View {
         StatusChipView(

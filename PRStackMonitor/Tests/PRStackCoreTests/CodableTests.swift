@@ -41,6 +41,9 @@ final class CodableTests: XCTestCase {
 
     /// A single unparseable key must cost the user that entry and nothing else. Throwing
     /// here would discard every dismissal and snooze they have ever set.
+    ///
+    /// `readDigests` is what files from before unread tracking was removed still carry; it
+    /// has to be ignored rather than fail the decode.
     func testLocalStateDropsUnparseableKeysAndKeepsTheRest() throws {
         let json = #"""
         {
@@ -56,7 +59,6 @@ final class CodableTests: XCTestCase {
 
         XCTAssertEqual(state.dismissed, [PRID(repo: "acme/billing", number: 4012)])
         XCTAssertEqual(Set(state.snoozes.keys), [PRID(repo: "acme/billing", number: 4013)])
-        XCTAssertEqual(Set(state.readDigests.keys), [PRID(repo: "acme/web", number: 77)])
         XCTAssertEqual(Set(state.releaseBindings.keys), [PRID(repo: "acme/web", number: 78)])
     }
 
@@ -87,7 +89,7 @@ final class CodableTests: XCTestCase {
     /// The inverse property has to hold for every id the system actually constructs, not
     /// only for the canonical strings picked above. `LocalState` persists exactly these
     /// keys and silently drops any it cannot parse, so an id that does not survive its own
-    /// `rawValue` loses that pull request's dismissal, snooze and read digest with no error.
+    /// `rawValue` loses that pull request's dismissal and snooze with no error.
     func testEveryConstructedFixtureIDSurvivesItsOwnRawValue() throws {
         let names = Fixtures.allNames
         // Without this the test passes vacuously if the fixture directory ever moves.
@@ -116,7 +118,6 @@ final class CodableTests: XCTestCase {
         let state = LocalState(
             dismissed: [other],
             snoozes: [id: .until(Date(timeIntervalSince1970: 1_767_960_000))],
-            readDigests: [id: ReadDigest(value: "rd=-;ck=passing;mg=mergeable;cc=0;lc=-;rs=unmerged")],
             releaseBindings: [other: "v1.4.0"],
             collapsedHeadings: [HeadingID(rawValue: "project:proj-billing"), HeadingID(rawValue: "done")]
         )
@@ -147,7 +148,7 @@ final class CodableTests: XCTestCase {
 
     /// The digest is a canonical string, not a hash, precisely so that it means the same
     /// thing in the next process. Pin the exact spelling.
-    func testReadDigestSpelling() {
+    func testChangeDigestSpelling() {
         let pullRequest = PullRequest(
             repo: "acme/billing",
             number: 4012,
@@ -163,18 +164,18 @@ final class CodableTests: XCTestCase {
         )
 
         XCTAssertEqual(
-            ReadDigest.make(for: pullRequest, releaseStage: .unmerged).value,
+            ChangeDigest.make(for: pullRequest, releaseStage: .unmerged).value,
             "rd=changesRequested;ck=failing:2;mg=mergeable;cc=7;lc=1767950000;rs=unmerged"
         )
 
         // A draft appends one part and changes nothing else, which is what keeps the digest
         // above — every pull request that is not a draft — stable across the build that
         // introduced drafts. Marking this one ready for review turns it back into the
-        // string above, and that difference is the unread dot.
+        // string above, and that difference is what wakes an `Until any change` snooze.
         var wip = pullRequest
         wip.isDraft = true
         XCTAssertEqual(
-            ReadDigest.make(for: wip, releaseStage: .unmerged).value,
+            ChangeDigest.make(for: wip, releaseStage: .unmerged).value,
             "rd=changesRequested;ck=failing:2;mg=mergeable;cc=7;lc=1767950000;rs=unmerged;dr=1"
         )
     }

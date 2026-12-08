@@ -62,7 +62,7 @@ needs both — the golden tests iterate the whole directory and fail on a missin
 
 | Directory | Renders | Catches |
 | --- | --- | --- |
-| `Goldens/*.txt` | the derived `PanelModel` | ordering, sectioning, status, unread |
+| `Goldens/*.txt` | the derived `PanelModel` | ordering, sectioning, status |
 | `Goldens/Presentation/*.txt` | the `PanelPresentation` over it | wording, meta line composition, tone, release track |
 
 The second set exists because the panel is built on a Mac and the rules that decide what
@@ -106,8 +106,7 @@ From the repository root those are `make dump` and `make panel`.
 {
   "now": "2026-01-10T12:00:00Z",       // the injected clock
   "snapshot": { "viewerLogin": "…", "pullRequests": [ … ] },
-  "local": { "dismissed": [], "snoozes": {}, "readDigests": {}, "releaseBindings": {} },
-  "readAsOfSnapshot": ["acme/billing#4012"]   // "the panel was open and this is what it looked like"
+  "local": { "dismissed": [], "snoozes": {}, "releaseBindings": {} }
 }
 ```
 
@@ -115,9 +114,6 @@ Pull request fields default aggressively so fixtures stay small: `state` default
 `open`, `checks` to `noChecks`, `mergeable` to `unknown`, `author` to the viewer, `url` to
 the canonical GitHub URL, and `createdAt` to `updatedAt`. `checks` accepts either
 `"passing"` or `{"state": "failing", "failingCount": 2}`.
-
-Prefer `readAsOfSnapshot` over writing digest strings by hand — it pins the unread *rule*
-rather than the digest *format*.
 
 `Tests/GitHubKitTests/Fixtures/` holds response shapes rather than derivation inputs, and
 the same anonymisation rule applies to them.

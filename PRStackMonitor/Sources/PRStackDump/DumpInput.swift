@@ -9,13 +9,11 @@ struct DumpInput: Codable {
     var now: Date?
     var snapshot: RawSnapshot
     var local: LocalState?
-    var readAsOfSnapshot: [PRID]?
 
-    init(now: Date? = nil, snapshot: RawSnapshot, local: LocalState? = nil, readAsOfSnapshot: [PRID]? = nil) {
+    init(now: Date? = nil, snapshot: RawSnapshot, local: LocalState? = nil) {
         self.now = now
         self.snapshot = snapshot
         self.local = local
-        self.readAsOfSnapshot = readAsOfSnapshot
     }
 
     static func read(path: String) throws -> DumpInput {
@@ -61,14 +59,9 @@ struct DumpInput: Codable {
 
     /// The model this input derives to.
     func derive(now overridden: Date?) -> PanelModel {
-        var local = self.local ?? .empty
-        // Fixtures express "the user has already seen these" this way rather than by
-        // writing digest strings by hand, so honour it here too and the dump matches the
-        // golden.
-        local.markRead(readAsOfSnapshot ?? [], in: snapshot)
-        return Derivation.derive(
+        Derivation.derive(
             snapshot: snapshot,
-            local: local,
+            local: local ?? .empty,
             now: clock(overriddenBy: overridden)
         )
     }

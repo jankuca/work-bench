@@ -9,12 +9,12 @@ import PRStackCore
 /// or template tinting (IMPLEMENTATION_PLAN §1).
 ///
 /// Geometry follows design `1f`: a 15 pt rounded square at 1.6 pt with a 4 pt dot inside,
-/// a 7 pt unread dot on its top-right corner and 13 pt count capsules. What does *not*
+/// a 7 pt status dot on its top-right corner and 13 pt count capsules. What does *not*
 /// follow `1f` is where the counts sit — see ``badgeGap``. `1f` draws one badge on the
 /// corner; there are two of them now, and they sit in a row *over* the glyph — same size,
 /// same height as the plain icon — with the glyph centred behind them.
 ///
-/// This file decides nothing. Which state to draw is ``IconState/resolve(github:readyCount:attentionCount:unreadCount:)``,
+/// This file decides nothing. Which state to draw is ``IconState/resolve(github:readyCount:attentionCount:)``,
 /// which lives in core and is table-tested off-device.
 enum StatusItemIcon {
     // MARK: - Geometry
@@ -34,7 +34,7 @@ enum StatusItemIcon {
     /// happens to be shows through — the one colour we cannot know at drawing time.
     private static let halo: CGFloat = 1.5
 
-    /// How far the unread dot reaches past the glyph's right edge.
+    /// How far the corner dot reaches past the glyph's right edge.
     ///
     /// Design `1f` puts the dot at `top:-2 right:-3` and the badge at `top:-3 right:-6`, and
     /// taking those literally is what made the icon sit low and left in the menu bar. A
@@ -61,7 +61,7 @@ enum StatusItemIcon {
     /// way the halo does. The glyph is centred behind the pair, so the image never grows
     /// taller than the plain icon — only wider, by the width of the row.
     ///
-    /// The unread dot keeps the corner instead of the centre. It is the one mark with no
+    /// The corner dot keeps the corner instead of the centre. It is the one mark with no
     /// number in it, nothing to pair with, and moving it would cost the state its distinct
     /// *position* — half of what makes the icon legible without colour (IMPLEMENTATION_PLAN §5).
     private static let badgeGap: CGFloat = 2
@@ -89,7 +89,6 @@ enum StatusItemIcon {
     /// The green is the panel's *light* success value rather than its dark one, as the red
     /// already is: both capsules carry white text, and the lightened dark-mode pair is a
     /// field for dark backgrounds, not a fill under white.
-    private static let accent = NSColor(srgbRed: 0x5E / 255, green: 0x6A / 255, blue: 0xD2 / 255, alpha: 1)
     private static let danger = NSColor(srgbRed: 0xCF / 255, green: 0x22 / 255, blue: 0x2E / 255, alpha: 1)
     private static let success = NSColor(srgbRed: 0x1A / 255, green: 0x7F / 255, blue: 0x37 / 255, alpha: 1)
     private static let amber = NSColor(srgbRed: 0x9A / 255, green: 0x67 / 255, blue: 0x00 / 255, alpha: 1)
@@ -143,10 +142,6 @@ enum StatusItemIcon {
 
         case .idle:
             drawGlyph(in: glyphRect(), dashed: false, filled: true, alpha: 1)
-
-        case .unread:
-            drawGlyph(in: glyphRect(), dashed: false, filled: true, alpha: 1)
-            drawDot(fill: accent, on: glyphRect())
 
         case .inFlight:
             // Reserved. Nothing resolves to it under tags-only release tracking; the case
@@ -251,7 +246,7 @@ enum StatusItemIcon {
         NSBezierPath(ovalIn: dot).fill()
     }
 
-    /// The 7 pt unread / in-flight dot, on the glyph's top-right corner.
+    /// The 7 pt in-flight dot, on the glyph's top-right corner.
     private static func drawDot(fill: NSColor, on glyph: NSRect) {
         let rect = NSRect(
             x: glyph.maxX + overhang - dotSide,

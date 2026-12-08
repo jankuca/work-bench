@@ -37,7 +37,6 @@ final class RowActionTests: XCTestCase {
 
     /// The table from IMPLEMENTATION_PLAN §5, as a table.
     func testKeyBindings() {
-        XCTAssertEqual(RowAction.forKey("r"), .markRead)
         XCTAssertEqual(RowAction.forKey("x"), .dismiss)
         XCTAssertEqual(RowAction.forKey("s"), .snooze)
         XCTAssertEqual(RowAction.forKey("l"), .openIssue)
@@ -46,7 +45,6 @@ final class RowActionTests: XCTestCase {
 
     /// Shift is not a different key. Caps lock on is the same press.
     func testKeysAreCaseInsensitive() {
-        XCTAssertEqual(RowAction.forKey("R"), .markRead)
         XCTAssertEqual(RowAction.forKey("X"), .dismiss)
         XCTAssertEqual(RowAction.forKey("S"), .snooze)
         XCTAssertEqual(RowAction.forKey("L"), .openIssue)
@@ -55,7 +53,7 @@ final class RowActionTests: XCTestCase {
     /// An unbound key means nothing here, so the event goes on to whoever else wants it
     /// rather than being swallowed by the row under the pointer.
     func testUnboundKeysResolveToNothing() {
-        for character in ["q", "1", " ", "\u{1B}"] {
+        for character in ["q", "r", "1", " ", "\u{1B}"] {
             XCTAssertNil(RowAction.forKey(Character(character)), "\(character) should not be bound")
         }
     }
@@ -69,11 +67,10 @@ final class RowActionTests: XCTestCase {
 
     // MARK: - Availability
 
-    /// An open row with nothing linked: open and snooze, and mark-read because a row the
-    /// panel has never recorded a digest for is unread.
-    func testOpenRowOffersOpenSnoozeAndMarkRead() throws {
+    /// An open row with nothing linked: open and snooze.
+    func testOpenRowOffersOpenAndSnooze() throws {
         let row = try present(pullRequest())
-        XCTAssertEqual(row.availableActions, [.open, .markRead, .snooze])
+        XCTAssertEqual(row.availableActions, [.open, .snooze])
     }
 
     /// Dismissal is a Done-row action, and snooze is not: a finished pull request has no
@@ -84,19 +81,6 @@ final class RowActionTests: XCTestCase {
         XCTAssertTrue(row.isDismissible)
         XCTAssertTrue(row.supports(.dismiss))
         XCTAssertFalse(row.supports(.snooze))
-    }
-
-    /// `Mark read` on a row that is already read is a control the user cannot tell they
-    /// pressed, so it is absent rather than disabled.
-    func testMarkReadDisappearsOnceTheRowIsRead() throws {
-        let pr = pullRequest()
-        var local = LocalState.empty
-        local.markRead([pr.id], in: RawSnapshot(viewerLogin: "viewer", pullRequests: [pr]))
-
-        let row = try present(pr, local: local)
-
-        XCTAssertFalse(row.isUnread)
-        XCTAssertFalse(row.supports(.markRead))
     }
 
     /// `L` on a pull request with no ticket is a no-op, so the action is not offered and

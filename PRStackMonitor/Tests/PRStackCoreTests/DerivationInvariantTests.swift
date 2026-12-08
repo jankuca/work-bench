@@ -150,52 +150,13 @@ final class DerivationInvariantTests: XCTestCase {
         }
     }
 
-    /// Opening the panel writes the digests back; the very next derivation must show
-    /// nothing unread. Unread is never set by our own writes.
-    func testRecordingDigestsClearsUnread() throws {
-        for name in Fixtures.allNames {
-            let fixture = try Fixtures.load(name)
-            let first = fixture.derive()
-
-            var local = fixture.resolvedLocal()
-            for row in first.rows {
-                local.readDigests[row.id] = ReadDigest.make(
-                    for: row.pullRequest,
-                    releaseStage: row.releaseStage
-                )
-            }
-
-            let second = Derivation.derive(snapshot: fixture.snapshot, local: local, now: fixture.now)
-            XCTAssertEqual(second.unreadCount, 0, "\(name): rows stayed unread after their digests were recorded")
-            XCTAssertTrue(second.rows.allSatisfy { !$0.isUnread }, name)
-        }
-    }
-
-    /// `Mark all read` is the same mechanism as opening the panel, so it must leave the
-    /// next derivation with nothing unread — and it must not invent digests for pull
-    /// requests the snapshot doesn't contain.
-    func testMarkAllReadClearsUnread() throws {
-        let fixture = try Fixtures.load("panel-2a")
-
-        var local = LocalState.empty
-        local.markAllRead(in: fixture.snapshot)
-
-        let model = Derivation.derive(snapshot: fixture.snapshot, local: local, now: fixture.now)
-        XCTAssertEqual(model.unreadCount, 0)
-        XCTAssertEqual(local.readDigests.count, fixture.snapshot.pullRequests.count)
-
-        var withStranger = LocalState.empty
-        withStranger.markRead([PRID(repo: "acme/nowhere", number: 1)], in: fixture.snapshot)
-        XCTAssertTrue(withStranger.readDigests.isEmpty)
-    }
-
     /// A dismissed pull request is gone from the model entirely and cannot be brought
     /// back by a later change to it.
     func testDismissalSurvivesAChangeToThePullRequest() throws {
         let fixture = try Fixtures.load("panel-2a")
         let target = PRID(repo: "acme/billing", number: 4001)
 
-        var local = fixture.resolvedLocal()
+        var local = fixture.local
         local.dismissed.insert(target)
 
         var snapshot = fixture.snapshot

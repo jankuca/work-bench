@@ -2,27 +2,14 @@ import Foundation
 import XCTest
 @testable import PRStackCore
 
-/// One derivation fixture: the three inputs to `derive`, plus a convenience for
-/// expressing "the user has already seen this pull request as it stands".
+/// One derivation fixture: the three inputs to `derive`.
 struct DerivationCase {
     var now: Date
     var snapshot: RawSnapshot
     var local: LocalState
-    /// Pull requests whose read digest should be recorded *as of this snapshot*, which
-    /// is what "the panel was open and everything looked like this" means. Writing the
-    /// digest strings into the fixture by hand would pin the digest format rather than
-    /// the unread rule.
-    var readAsOfSnapshot: [PRID]
-
-    /// `local` with the `readAsOfSnapshot` digests filled in.
-    func resolvedLocal() -> LocalState {
-        var resolved = local
-        resolved.markRead(readAsOfSnapshot, in: snapshot)
-        return resolved
-    }
 
     func derive() -> PanelModel {
-        Derivation.derive(snapshot: snapshot, local: resolvedLocal(), now: now)
+        Derivation.derive(snapshot: snapshot, local: local, now: now)
     }
 }
 
@@ -31,7 +18,6 @@ extension DerivationCase: Decodable {
         case now
         case snapshot
         case local
-        case readAsOfSnapshot
     }
 
     init(from decoder: any Decoder) throws {
@@ -39,7 +25,6 @@ extension DerivationCase: Decodable {
         now = try container.decode(Date.self, forKey: .now)
         snapshot = try container.decode(RawSnapshot.self, forKey: .snapshot)
         local = try container.decodeIfPresent(LocalState.self, forKey: .local) ?? .empty
-        readAsOfSnapshot = try container.decodeIfPresent([PRID].self, forKey: .readAsOfSnapshot) ?? []
     }
 }
 

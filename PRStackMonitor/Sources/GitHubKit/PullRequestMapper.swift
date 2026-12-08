@@ -285,7 +285,7 @@ enum PullRequestMapper {
     // MARK: - Comments
 
     /// `comments(last: 1)` yields both the total and the newest timestamp, which is the
-    /// pair the unread digest reads.
+    /// pair the change digest reads.
     static func lastCommentAt(from connection: CommentConnectionDTO?) -> Date? {
         (connection?.nodes ?? []).compactMap { $0?.createdAt }.max()
     }

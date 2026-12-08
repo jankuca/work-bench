@@ -159,7 +159,7 @@ final class RowPresentationTests: XCTestCase {
         let target = PRID(repo: "acme/web", number: 4127)
         let cases: [(Snooze, String)] = [
             (.until(now.addingTimeInterval(90 * 60)), "wakes in 2h"),
-            (.anyChange(digest: ReadDigest(value: "x"), updatedAt: now), "until any change"),
+            (.anyChange(digest: ChangeDigest(value: "x"), updatedAt: now), "until any change"),
             (.merged(target), "until #4127 is merged"),
             (.released(target), "until #4127 is released"),
             (.nextRelease(repository: "acme/web", baseline: nil), "until the next release")
@@ -181,7 +181,6 @@ final class RowPresentationTests: XCTestCase {
                 isAttention: false,
                 isSuppressed: false,
                 snooze: nil,
-                isUnread: false,
                 spine: .none,
                 runBase: nil,
                 stackRoot: nil
@@ -285,21 +284,17 @@ final class RowPresentationTests: XCTestCase {
 
     // MARK: - Emphasis and tint
 
-    /// The tint is attention and nothing else. Unread is the gutter dot's job — the two
-    /// are different questions and the panel answers them in different places (§5).
-    func testTintTracksAttentionNotUnread() throws {
+    /// The tint is attention and nothing else (§5).
+    func testTintTracksAttention() throws {
         var attention = pullRequest(number: 301)
         attention.mergeable = .conflicting
         let attentionRow = try present(attention)
         XCTAssertTrue(attentionRow.isTinted)
-        XCTAssertTrue(attentionRow.isUnread)
         XCTAssertEqual(attentionRow.emphasis, .strong)
 
         var calm = pullRequest(number: 302)
         calm.reviewDecision = .approved
-        // Never seen before, so unread — and still untinted.
         let calmRow = try present(calm)
-        XCTAssertTrue(calmRow.isUnread)
         XCTAssertFalse(calmRow.isTinted)
         XCTAssertEqual(calmRow.emphasis, .normal)
     }
@@ -533,7 +528,6 @@ final class PanelPresentationTests: XCTestCase {
             sections: [],
             showsRepoNames: false,
             attentionCount: 0,
-            unreadCount: 0,
             summary: PanelSummary(openCount: 4, shippingCount: 0)
         )
         let presented = PanelPresentation.make(model: model, status: .unconfigured, now: now)
@@ -719,7 +713,6 @@ final class PanelPresentationTests: XCTestCase {
             sections: [],
             showsRepoNames: false,
             attentionCount: 0,
-            unreadCount: 0,
             summary: PanelSummary(openCount: 1, shippingCount: 0)
         )
         func footer(interval: TimeInterval?, syncedAgo: TimeInterval) -> FooterPresentation {
@@ -838,21 +831,6 @@ final class PanelPresentationTests: XCTestCase {
             "bad credentials"
         )
         XCTAssertNil(try panel("panel-2a").footer.detail)
-    }
-
-    func testMarkAllReadHidesWithNothingUnread() throws {
-        let fixture = try Fixtures.load("panel-2a")
-        var local = fixture.resolvedLocal()
-        local.markAllRead(in: fixture.snapshot)
-
-        let presented = PanelPresentation.make(
-            model: Derivation.derive(snapshot: fixture.snapshot, local: local, now: fixture.now),
-            status: PanelStatus(github: .connected, lastSyncedAt: fixture.now),
-            now: fixture.now
-        )
-
-        XCTAssertFalse(presented.footer.showsMarkAllRead)
-        XCTAssertTrue(try panel("panel-2a").footer.showsMarkAllRead)
     }
 
     func testAttentionCountSurvivesAReachableSource() throws {

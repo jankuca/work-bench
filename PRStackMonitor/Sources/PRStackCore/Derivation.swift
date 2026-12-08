@@ -15,8 +15,7 @@ public enum Derivation {
     /// `previous` is the model from the last derivation, held in memory by whoever is
     /// polling and **never persisted**. `previous == nil` is the cold-start baseline: the
     /// model is built normally and the event list is empty, so a relaunch never replays
-    /// history as fresh activity. Unread dots on relaunch come from the persisted read
-    /// digests, which is a separate mechanism (IMPLEMENTATION_PLAN §1).
+    /// history as fresh activity.
     public static func derive(
         snapshot: RawSnapshot,
         local: LocalState,
@@ -72,7 +71,6 @@ public enum Derivation {
             // offer dismissal rather than snooze, and "this finished" is never silenced.
             let isSuppressed = !status.belongsInDone
                 && isSnoozed(pullRequest, releaseStage: stage, context: snoozeContext)
-            let digest = ReadDigest.make(for: pullRequest, releaseStage: stage)
 
             rows.append(
                 PanelRow(
@@ -83,9 +81,6 @@ public enum Derivation {
                     isAttention: status.isAttentionCandidate && !isSuppressed,
                     isSuppressed: isSuppressed,
                     snooze: isSuppressed ? local.snoozes[pullRequest.id] : nil,
-                    // A pull request we have never recorded a digest for is new to the
-                    // user, and new is unread.
-                    isUnread: local.readDigests[pullRequest.id] != digest,
                     spine: placement.spine,
                     runBase: placement.runBase,
                     stackRoot: placement.groupRoot
@@ -100,7 +95,6 @@ public enum Derivation {
             showsRepoNames: Set(visible.map(\.repo)).count > 1,
             readyCount: rows.filter(\.isReady).count,
             attentionCount: rows.filter(\.isAttention).count,
-            unreadCount: rows.filter(\.isUnread).count,
             summary: summary(of: rows)
         )
     }

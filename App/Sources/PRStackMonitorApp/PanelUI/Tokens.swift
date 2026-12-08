@@ -90,7 +90,7 @@ enum Tokens {
     static let amberChip = Adaptive(light: hex(0xFFF8C5), dark: hex(0x3D3113))
     static let amberText = Adaptive(light: hex(0x7A5200), dark: hex(0xF0C463))
 
-    /// Indigo. Unread dot, Linear links, `Clear all`.
+    /// Indigo. Linear links, `Clear all`.
     static let accent = Adaptive(light: hex(0x5E6AD2), dark: hex(0x8B95E8))
     static let accentChip = Adaptive(light: hex(0xECECF8), dark: hex(0x262A45))
 
@@ -211,9 +211,6 @@ enum Tokens {
         static let horizontalMargin: CGFloat = 6
         static let cornerRadius: CGFloat = 7
         static let gap: CGFloat = 9
-        /// Always reserved, so a row never shifts when it is marked read.
-        static let unreadGutter: CGFloat = 5
-        static let unreadDot: CGFloat = 5
         static let chip: CGFloat = 16
         static let chipRadius: CGFloat = 5
         static let chipDot: CGFloat = 6

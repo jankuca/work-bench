@@ -11,25 +11,20 @@ import XCTest
 final class EventDiffTests: XCTestCase {
     // MARK: - Cold start
 
-    /// The M4 done-criterion, in one test: a relaunch emits no events but preserves
-    /// unread. The digests are persisted, so the dots come back; the previous model is
-    /// not, so nothing is announced.
-    func testRelaunchEmitsNoEventsButPreservesUnread() throws {
-        let fixture = try Fixtures.load("unread-digests")
+    /// The M4 done-criterion: a relaunch emits no events. The previous model is not
+    /// persisted, so nothing is announced, and the model is the one a plain derivation
+    /// builds.
+    func testRelaunchEmitsNoEvents() throws {
+        let fixture = try Fixtures.load("panel-2a")
         let relaunched = Derivation.derive(
             snapshot: fixture.snapshot,
-            local: fixture.resolvedLocal(),
+            local: fixture.local,
             previous: nil,
             now: fixture.now
         )
 
-        let expected = try Fixtures.derive("unread-digests")
+        let expected = try Fixtures.derive("panel-2a")
         XCTAssertEqual(relaunched.events, [])
-        XCTAssertGreaterThan(
-            relaunched.model.unreadCount,
-            0,
-            "The unread fixture should still have unread rows after a relaunch"
-        )
         XCTAssertEqual(relaunched.model, expected)
     }
 

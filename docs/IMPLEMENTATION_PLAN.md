@@ -444,15 +444,16 @@ Stack members within a run stay top-most first, base last. A golden test with tw
 run ordering, since API order alone would let whole runs swap places between polls. Never re-sort by urgency
 (PRD §5.1).
 
-### Unread
+### Unread (removed)
 
-Per PR, store a digest of `(reviewDecision, checkRollup, mergeable, commentCount, lastCommentAt, releaseStage)`
-at the moment the panel was last open. Unread = digest differs. A draft appends one more part, **only while
-it is a draft** — so marking one ready for review changes the digest and lights the dot, which is how that
-transition gets noticed when the row was already on screen, while every non-draft digest stays byte for byte
-what it was and an upgrade does not mark a whole panel unread. Opening the panel rewrites all digests;
-`Mark all read` does the same on demand. Dismissal (Done rows) is permanent — a tombstone set that
-suppresses the PR forever, even if a later event touches it (PRD §5.3).
+Unread tracking has been removed: no per-row dot, no menu bar dot, no `Mark read` / `Mark all read`, and no
+persisted read digests (a `readDigests` key in an older `state.json` is ignored and dropped on the next write).
+The digest itself survives as `ChangeDigest` — a canonical string over `(reviewDecision, checkRollup,
+mergeable, commentCount, lastCommentAt, releaseStage)`, plus `dr=1` only while a draft — because the
+`Until any change` snooze compares against it. Mentions of unread elsewhere in this plan are historical.
+
+Dismissal (Done rows) is permanent — a tombstone set that suppresses the PR forever, even if a later event
+touches it (PRD §5.3).
 
 ---
 
@@ -968,8 +969,7 @@ A single template-ish `NSImage` redrawn on state change. Priority (highest wins)
 | --- | --- | --- |
 | 1 | Disconnected (GitHub) | Dashed glyph outline at reduced opacity |
 | 2 | Counts | Up to two capsules in a row over the glyph — red `attention`, then green `ready` — glyph centred behind |
-| 3 | Unread | Glyph + indigo dot |
-| 4 | Idle | Plain glyph |
+| 3 | Idle | Plain glyph |
 
 **Two numbers, not one.** `ready` counts rows at `readyToMerge` that are not snoozed — approved, checks
 green, mergeable — and `attention` counts the same set it always did (statuses 5–7, unsnoozed). They are
@@ -979,9 +979,6 @@ deliberately *not* green here even though it is green in the panel — an approv
 finished is not a merge the user can perform, and a badge that counted it would promise a button that is not
 there. A zero draws no capsule, so the single-count icon is the two-count icon with one of them absent, and
 neither count on its own is `idle`.
-
-Green outranks the unread dot exactly as red always has: both are states of the pull requests themselves,
-while the dot only ever meant "something changed, look when you can".
 
 **Disconnected outranks everything**, which is a change from the PRD's ordering and deliberate. Every other
 state is derived from data that is, by definition, stale while GitHub is unreachable: a red badge counting
@@ -1103,7 +1100,6 @@ select all) at launch. It is a dispatch table, not a UI decision — nothing in 
 
 **Row** (`PRRow`), left to right, matching 2a exactly:
 
-- 5 pt unread gutter — indigo dot when unread, empty otherwise; **always reserved** so rows never shift.
 - 16 pt status chip, 5 pt corner radius, tinted background with a 6 pt dot inside; on a row outside a stack
   and tinted, the chip carries a 3 pt halo in the row's own tint so it keeps a clean edge. A stack member
   has no halo — the sleeve is what surrounds its chip, and a halo would punch a hole through it.

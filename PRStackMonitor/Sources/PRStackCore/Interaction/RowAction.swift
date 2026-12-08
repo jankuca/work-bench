@@ -13,9 +13,8 @@ import Foundation
 /// issue key does nothing on a pull request that links no ticket. All three are pinned by a
 /// table test in a Linux container.
 public enum RowAction: String, Hashable, Sendable, CaseIterable {
-    /// Open the pull request in the browser — and mark it read (PRD §8).
+    /// Open the pull request in the browser (PRD §8).
     case open
-    case markRead
     case snooze
     /// Done rows only, and permanent.
     case dismiss
@@ -27,7 +26,6 @@ public enum RowAction: String, Hashable, Sendable, CaseIterable {
     public var key: Character {
         switch self {
         case .open: return "\r"
-        case .markRead: return "r"
         case .snooze: return "s"
         case .dismiss: return "x"
         case .openIssue: return "l"
@@ -39,7 +37,6 @@ public enum RowAction: String, Hashable, Sendable, CaseIterable {
     public var title: String {
         switch self {
         case .open: return "Open pull request"
-        case .markRead: return "Mark read"
         case .snooze: return "Snooze"
         case .dismiss: return "Dismiss"
         case .openIssue: return "Open issue"
@@ -62,14 +59,11 @@ extension RowPresentation {
     ///
     /// An unavailable action is not a disabled one: it is absent from the menu and from the
     /// rotor, and its key falls through to whoever else is listening. An `Open issue` entry
-    /// on a row with no ticket is a rotor entry that does nothing, and a `Mark read` on a
-    /// row already read is a control the user cannot tell they pressed.
+    /// on a row with no ticket is a rotor entry that does nothing.
     public func supports(_ action: RowAction) -> Bool {
         switch action {
         case .open:
             return true
-        case .markRead:
-            return isUnread
         case .snooze:
             // Snooze suppresses an attention state. A Done row has none and never will —
             // it is finished — so the choice there is dismissal, not silence.

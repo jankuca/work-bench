@@ -232,17 +232,5 @@
         "until": "2026-01-10T15:00:00Z"
       }
     }
-  },
-  "readAsOfSnapshot": [
-    "acme/billing#1500",
-    "acme/billing#1501",
-    "acme/billing#1503",
-    "acme/billing#1600",
-    "acme/billing#1601",
-    "acme/billing#1602",
-    "acme/billing#1603",
-    "acme/billing#1700",
-    "acme/billing#1701",
-    "acme/billing#1710"
-  ]
+  }
 }

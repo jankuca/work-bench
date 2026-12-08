@@ -31,7 +31,7 @@ enum PullRequestQuery {
     /// priority refresh that asks for named pull requests by id (``PriorityRefresh``). The
     /// two must select the *same* fields — a row arriving from the refresh with, say, no
     /// reviewers would redraw differently from the same row arriving from the search, and
-    /// the unread digest would flip on every poll as the two spellings alternated.
+    /// the change digest would flip on every poll as the two spellings alternated.
     ///
     /// Two selections deserve a note because they are additions to the plan's snippet:
     ///

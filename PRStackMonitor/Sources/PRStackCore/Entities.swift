@@ -72,9 +72,9 @@ public struct CheckRollup: Hashable, Sendable {
     public var isFailing: Bool { state == .failing }
     public var isPassing: Bool { state == .passing }
 
-    /// Stable, process-independent spelling for the unread digest. Never use
+    /// Stable, process-independent spelling for the change digest. Never use
     /// `hashValue` here: Swift's hashing is seeded per process, so a digest built
-    /// from it would differ across launches and mark everything unread on relaunch.
+    /// from it would differ across launches and wake every `Until any change` snooze.
     public var digestToken: String {
         state == .failing ? "failing:\(failingCount)" : state.rawValue
     }
@@ -254,7 +254,7 @@ public enum ReleaseStage: Hashable, Sendable {
     /// Reserved — not produced in v1.
     case deployFailed(tag: String)
 
-    /// Stable spelling for unread digests and golden files.
+    /// Stable spelling for change digests and golden files.
     public var digestToken: String {
         switch self {
         case .unmerged: return "unmerged"
