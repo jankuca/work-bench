@@ -219,6 +219,10 @@ public struct CollapsedMember: Hashable, Sendable {
 public struct RowPresentation: Equatable, Sendable {
     /// At most this many avatars render; the rest become a count.
     public static let avatarLimit = 3
+    /// At most this many pinned circles render; the rest become a count after them. A
+    /// handful is the intent, and a long list typed into Settings would otherwise push the
+    /// title off a 440 pt panel.
+    public static let pinnedLimit = 4
 
     public var id: PRID
     public var title: String
@@ -239,6 +243,8 @@ public struct RowPresentation: Equatable, Sendable {
     /// listed them, present whether or not the pull request has them. Drawn first, as
     /// solid status circles, and never counted against ``avatarLimit``.
     public var pinnedReviewers: [ReviewerBadge]
+    /// Pinned reviewers past ``pinnedLimit``, rendered as `+2` after the pinned circles.
+    public var overflowPinnedReviewers: Int
     /// Everyone else, pinned reviewers removed.
     public var reviewers: [ReviewerBadge]
     /// Reviewers past ``avatarLimit``, rendered as `+2`.
@@ -275,6 +281,7 @@ public struct RowPresentation: Equatable, Sendable {
         spine: SpineDraw,
         meta: [MetaToken],
         pinnedReviewers: [ReviewerBadge] = [],
+        overflowPinnedReviewers: Int = 0,
         reviewers: [ReviewerBadge],
         overflowReviewers: Int,
         segments: [SegmentState],
@@ -296,6 +303,7 @@ public struct RowPresentation: Equatable, Sendable {
         self.spine = spine
         self.meta = meta
         self.pinnedReviewers = pinnedReviewers
+        self.overflowPinnedReviewers = overflowPinnedReviewers
         self.reviewers = reviewers
         self.overflowReviewers = overflowReviewers
         self.segments = segments
@@ -337,7 +345,8 @@ public struct RowPresentation: Equatable, Sendable {
                     ? "\(reviewer.login) \(reviewer.tone.rawValue)"
                     : "\(reviewer.login) not requested"
             }
-            parts.append("pinned: " + pinned.joined(separator: ", "))
+            let more = overflowPinnedReviewers > 0 ? ", and \(overflowPinnedReviewers) more" : ""
+            parts.append("pinned: " + pinned.joined(separator: ", ") + more)
         }
         if isUnread { parts.append("unread") }
         return parts.joined(separator: ", ")
@@ -379,7 +388,8 @@ public struct RowPresentation: Equatable, Sendable {
             chipGlyph: isSnoozed ? .bar : ChipGlyph(row.status),
             spine: SpineDraw(row.spine),
             meta: metaTokens(row: row, tone: tone, showsRepoName: showsRepoName, now: now),
-            pinnedReviewers: pinnedReviewers,
+            pinnedReviewers: Array(pinnedReviewers.prefix(pinnedLimit)),
+            overflowPinnedReviewers: max(0, pinnedReviewers.count - pinnedLimit),
             reviewers: Array(reviewers.prefix(avatarLimit)),
             overflowReviewers: max(0, reviewers.count - avatarLimit),
             segments: segments(for: row, isSnoozed: isSnoozed),

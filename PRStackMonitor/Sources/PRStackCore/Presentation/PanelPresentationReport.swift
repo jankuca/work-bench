@@ -108,7 +108,7 @@ public enum PanelPresentationReport {
             + " spine=\(spine(row.spine))"
             + " track=\(row.segments.map(\.rawValue).joined(separator: "|"))"
             // Only when something is pinned, so every golden without pins is untouched.
-            + (row.pinnedReviewers.isEmpty ? "" : " pinned=[\(pinned(row.pinnedReviewers))]")
+            + (row.pinnedReviewers.isEmpty ? "" : " pinned=[\(pinned(row.pinnedReviewers))]+\(row.overflowPinnedReviewers)")
             + " reviewers=[\(reviewers)]+\(row.overflowReviewers)"
             + " dismissible=\(row.isDismissible)"
             // Only on a collapsed row, so the goldens of every fixture without one are

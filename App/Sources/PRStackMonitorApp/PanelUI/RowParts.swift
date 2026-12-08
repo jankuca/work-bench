@@ -190,6 +190,8 @@ struct ReviewerAvatarsView: View {
 /// The glyph carries the state for anyone who cannot tell the fills apart.
 struct PinnedReviewersView: View {
     var reviewers: [ReviewerBadge]
+    /// Pinned reviewers past ``RowPresentation/pinnedLimit``, drawn as `+N`.
+    var overflow: Int = 0
     /// The row background, for the halo that cuts each badge out of its circle.
     var haloColor: Color
 
@@ -199,6 +201,13 @@ struct PinnedReviewersView: View {
                 circle(item.element)
                     // Earlier badges over later circles, which is the direction they reach.
                     .zIndex(Double(reviewers.count - item.offset))
+            }
+            if overflow > 0 {
+                Text("+\(overflow)")
+                    .font(Tokens.text(9, .semibold))
+                    .foregroundStyle(Tokens.textTertiary.color)
+                    // Clear of the last circle's badge, which hangs into this gap.
+                    .padding(.leading, Tokens.Row.pinnedBadgeOverhang)
             }
         }
         .accessibilityElement(children: .ignore)
@@ -246,7 +255,8 @@ struct PinnedReviewersView: View {
             guard reviewer.isOnPullRequest else { return "\(reviewer.login) not requested" }
             return "\(reviewer.login) \(reviewer.tone.rawValue)"
         }
-        return "pinned: " + described.joined(separator: ", ")
+        let more = overflow > 0 ? ", and \(overflow) more" : ""
+        return "pinned: " + described.joined(separator: ", ") + more
     }
 }
 

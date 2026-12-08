@@ -36,7 +36,13 @@ struct AvatarImage<Fallback: View>: View {
         .task(id: url) {
             let sized = AvatarCache.sized(url, points: size)
             image = AvatarCache.shared.cached(sized)
-            if image == nil { image = await AvatarCache.shared.load(sized) }
+            if image == nil {
+                let loaded = await AvatarCache.shared.load(sized)
+                // A new URL cancels this task, and what it loaded belongs to whoever this
+                // view showed before: it must not replace the current picture or clear it.
+                guard !Task.isCancelled else { return }
+                image = loaded
+            }
         }
     }
 }
@@ -45,34 +51,61 @@ struct AvatarImage<Fallback: View>: View {
 ///
 /// In memory only: a few dozen small images, and GitHub's own cache headers already make a
 /// relaunch cheap through `URLCache`. A URL that failed is remembered too, so a picture that
-/// 404s costs one request rather than one per rebuild.
+/// is missing costs one request rather than one per rebuild — for good on a 404 or 410, and
+/// for ``retryDelay`` on anything else, so being offline or a 503 does not leave initials
+/// in place until the app restarts.
 @MainActor
 final class AvatarCache {
     static let shared = AvatarCache()
 
     private var images: [URL: NSImage] = [:]
-    private var failed: Set<URL> = []
-    private var inFlight: [URL: Task<NSImage?, Never>] = [:]
+    private var failedUntil: [URL: Date] = [:]
+    static let retryDelay: TimeInterval = 5 * 60
+    private var inFlight: [URL: Task<Outcome, Never>] = [:]
+
+    private enum Outcome {
+        case image(NSImage)
+        /// Gone for good: a 404, a 410, or bytes that are not an image.
+        case missing
+        /// Offline, timed out, or a status that may pass.
+        case retryLater
+    }
 
     func cached(_ url: URL?) -> NSImage? {
         url.flatMap { images[$0] }
     }
 
     func load(_ url: URL?) async -> NSImage? {
-        guard let url, !failed.contains(url) else { return nil }
+        guard let url else { return nil }
+        if let until = failedUntil[url] {
+            guard until <= Date() else { return nil }
+            failedUntil[url] = nil
+        }
         if let image = images[url] { return image }
         if let task = inFlight[url] { return await task.value }
-        let task = Task<NSImage?, Never> {
-            guard let (data, response) = try? await URLSession.shared.data(from: url),
-                  (response as? HTTPURLResponse)?.statusCode == 200
-            else { return nil }
-            return NSImage(data: data)
+        let task = Task<Outcome, Never> {
+            guard let (data, response) = try? await URLSession.shared.data(from: url) else {
+                return .retryLater
+            }
+            switch (response as? HTTPURLResponse)?.statusCode {
+            case 200: return NSImage(data: data).map(Outcome.image) ?? .missing
+            case 404, 410: return .missing
+            default: return .retryLater
+            }
         }
         inFlight[url] = task
-        let image = await task.value
+        let outcome = await task.value
         inFlight[url] = nil
-        if let image { images[url] = image } else { failed.insert(url) }
-        return image
+        switch outcome {
+        case .image(let image):
+            images[url] = image
+            return image
+        case .missing:
+            failedUntil[url] = .distantFuture
+        case .retryLater:
+            failedUntil[url] = Date().addingTimeInterval(Self.retryDelay)
+        }
+        return nil
     }
 
     /// Asks GitHub for a picture at twice the drawn size, so it is sharp on Retina without

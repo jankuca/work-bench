@@ -180,7 +180,11 @@ struct PRRowView: View {
     private var trailing: some View {
         HStack(spacing: Tokens.Row.gap) {
             if !row.pinnedReviewers.isEmpty {
-                PinnedReviewersView(reviewers: row.pinnedReviewers, haloColor: haloColor)
+                PinnedReviewersView(
+                    reviewers: row.pinnedReviewers,
+                    overflow: row.overflowPinnedReviewers,
+                    haloColor: haloColor
+                )
                     .opacity(contentOpacity)
                 if !row.reviewers.isEmpty {
                     Rectangle()

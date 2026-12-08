@@ -362,6 +362,16 @@ final class RowPresentationTests: XCTestCase {
         XCTAssertEqual(presented.overflowReviewers, 1)
     }
 
+    func testLongPinnedListsOverflowPastTheLimit() throws {
+        let pr = pullRequest(number: 513)
+        let logins = (1...6).map { "user\($0)" }
+
+        let presented = try present(pr, pinned: PinnedReviewers(["acme/web": logins.joined(separator: ",")]))
+
+        XCTAssertEqual(presented.pinnedReviewers.map(\.login), Array(logins.prefix(RowPresentation.pinnedLimit)))
+        XCTAssertEqual(presented.overflowPinnedReviewers, 6 - RowPresentation.pinnedLimit)
+    }
+
     func testPinnedReviewerAbsentFromThePullRequestIsNeutral() throws {
         var pr = pullRequest(number: 511)
         pr.reviews = [ReviewerState(login: "mkovac", state: .approved)]
