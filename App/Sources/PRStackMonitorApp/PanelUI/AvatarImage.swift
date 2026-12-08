@@ -82,7 +82,11 @@ final class AvatarCache {
             failedUntil[url] = nil
         }
         if let image = images[url] { return image }
-        if let task = inFlight[url] { return await task.value }
+        if let task = inFlight[url] {
+            // The caller that started the task records its outcome; a waiter only reads it.
+            if case .image(let image) = await task.value { return image }
+            return nil
+        }
         let task = Task<Outcome, Never> {
             guard let (data, response) = try? await URLSession.shared.data(from: url) else {
                 return .retryLater
