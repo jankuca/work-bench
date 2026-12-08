@@ -1128,11 +1128,12 @@ select all) at launch. It is a dispatch table, not a UI decision — nothing in 
   number does.
 - Reviewer avatars, 18 pt circles, −2 pt overlap, each with a 1 pt row-tint halo and a 3 pt ring in that
   reviewer's state colour. Overflow becomes a count.
-- Release track: three 9×3 pt segments, 2 pt gap. Segment 1 carries **CI** state (green/red/amber/grey),
-  segment 2 fills on merge to trunk, segment 3 fills when a matching tag contains the merge commit. No pulse
-  (§3).
+- ~~Release track~~ — removed. The three-segment CI → merged → released indicator is no longer drawn; the
+  status phrase and chip already say where a pull request is. Other mentions of the track in this plan are
+  historical.
 
-Done rows add a trailing ✕; the section header adds `Clear all`.
+Done rows add a trailing ✕, and every other row reserves that slot for the ⋯ row menu, shown on hover; the
+section header adds `Clear all`.
 
 ### Keyboard actions on the hovered row
 

@@ -63,7 +63,7 @@ needs both — the golden tests iterate the whole directory and fail on a missin
 | Directory | Renders | Catches |
 | --- | --- | --- |
 | `Goldens/*.txt` | the derived `PanelModel` | ordering, sectioning, status |
-| `Goldens/Presentation/*.txt` | the `PanelPresentation` over it | wording, meta line composition, tone, release track |
+| `Goldens/Presentation/*.txt` | the `PanelPresentation` over it | wording, meta line composition, tone |
 
 The second set exists because the panel is built on a Mac and the rules that decide what
 it says are not. Every string the row view draws is resolved in `PRStackCore`, so it can

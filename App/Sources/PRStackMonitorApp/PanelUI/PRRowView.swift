@@ -3,7 +3,7 @@ import SwiftUI
 import PRStackCore
 
 /// One row, left to right: status chip in the stack sleeve, title over
-/// meta, reviewers, release track — and a ✕ on Done rows.
+/// meta, reviewers — and a ✕ on Done rows, or the ⋯ row menu on every other row.
 ///
 /// The row makes no decisions. Which phrase, which tone, whether the repo name appears,
 /// where the row sits in its stack: all of that arrived resolved in ``RowPresentation``,
@@ -189,8 +189,6 @@ struct PRRowView: View {
                 )
                 .opacity(contentOpacity)
             }
-            ReleaseTrackView(segments: row.segments)
-                .opacity(contentOpacity)
             if row.isDismissible {
                 // The keyboard's `X` is an accelerator, never the only path (§5).
                 Button(action: onDismiss) {
@@ -205,24 +203,19 @@ struct PRRowView: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Dismiss \(row.title)")
+            } else {
+                menuButton
             }
         }
         .fixedSize()
-        .overlay(alignment: .trailing) { menuButton }
     }
 
-    /// The ⋯ that opens the row menu: the discoverable path to the actions `R`, `S` and `L`
+    /// The ⋯ that opens the row menu: the discoverable path to the actions `S` and `L`
     /// accelerate, since a right-click menu is not something a panel advertises.
     ///
-    /// Drawn as an **overlay over the release track**, not as a column of its own. In the
-    /// flow it would need a slot reserved on every row — the pointer running down the list
-    /// must not shuffle the tracks sideways — and that slot would widen every row in design
-    /// 2a to make room for a control 2a does not draw. Covering the track while the pointer
-    /// is on the row is the trade design `1d` already makes, where the hovered row's trailing
-    /// slot reads `snooze`, and the track is back the moment the pointer leaves.
-    ///
-    /// Done rows keep the ✕ instead: dismissal is the whole of what they offer, and it is
-    /// already in the flow.
+    /// In the flow, in the trailing slot the ✕ takes on Done rows: dismissal is the whole of
+    /// what those offer. The slot is reserved on every row, so the pointer running down the
+    /// list never shuffles the reviewers sideways.
     ///
     /// A plain button, not a SwiftUI `Menu`: the menu is built by ``RowMenuPresenter`` when
     /// it is opened, because a `Menu` here would rebuild its contents — a submenu entry for
@@ -232,34 +225,21 @@ struct PRRowView: View {
     /// removed with the hover, so the hover arriving changes nothing about the row's layout.
     /// `allowsHitTesting` is what keeps the invisible state from being a click target the
     /// row's own tap gesture never sees.
-    @ViewBuilder
     private var menuButton: some View {
-        if !row.isDismissible {
-            Button(action: onShowMenu) {
-                Image(systemName: "ellipsis")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(Tokens.textSecondary.color)
-                    .frame(width: 18, height: 16)
-                    .background(
-                        RoundedRectangle(cornerRadius: 4, style: .continuous)
-                            // Opaque, and the hovered row's own two layers in order: what
-                            // it covers has to stop showing through.
-                            .fill(haloColor)
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 4, style: .continuous)
-                                    .fill(Tokens.rowHover.color)
-                            }
-                    )
-            }
-            .buttonStyle(.plain)
-            .fixedSize()
-            .opacity(isHovered ? 1 : 0)
-            .allowsHitTesting(isHovered)
-            // The row is one accessibility element and its rotor already carries every
-            // entry this menu holds; exposing the menu as well would offer each action
-            // twice by ear.
-            .accessibilityHidden(true)
+        Button(action: onShowMenu) {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(Tokens.textSecondary.color)
+                .frame(width: 18, height: 16)
         }
+        .buttonStyle(.plain)
+        .fixedSize()
+        .opacity(isHovered ? 1 : 0)
+        .allowsHitTesting(isHovered)
+        // The row is one accessibility element and its rotor already carries every
+        // entry this menu holds; exposing the menu as well would offer each action
+        // twice by ear.
+        .accessibilityHidden(true)
     }
 }
 

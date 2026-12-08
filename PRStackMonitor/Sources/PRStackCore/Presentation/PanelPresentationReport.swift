@@ -4,8 +4,8 @@ import Foundation
 ///
 /// The sibling of ``PanelModelReport``, and it exists for the same reason one level up:
 /// the panel is built on a Mac and the rules that decide what it says are not. This
-/// renders every string and every semantic role the row view consumes, so the wording,
-/// the meta line's composition and the release track can be pinned by a golden in a Linux
+/// renders every string and every semantic role the row view consumes, so the wording
+/// and the meta line's composition can be pinned by a golden in a Linux
 /// container — leaving the AppKit layer holding only geometry and colour, which a golden
 /// could not check anyway.
 public enum PanelPresentationReport {
@@ -104,7 +104,6 @@ public enum PanelPresentationReport {
             + " chip=\(row.chipTone.rawValue)/\(row.chipGlyph.rawValue)"
             + " tint=\(row.isTinted)"
             + " spine=\(spine(row.spine))"
-            + " track=\(row.segments.map(\.rawValue).joined(separator: "|"))"
             // Only when something is pinned, so every golden without pins is untouched.
             + (row.pinnedReviewers.isEmpty ? "" : " pinned=[\(pinned(row.pinnedReviewers))]+\(row.overflowPinnedReviewers)")
             + " reviewers=[\(reviewers)]+\(row.overflowReviewers)"

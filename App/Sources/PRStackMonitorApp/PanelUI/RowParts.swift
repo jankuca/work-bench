@@ -105,31 +105,6 @@ struct StackSleeveView: View {
     }
 }
 
-/// The three 9×3 pt release segments: CI, merged to trunk, contained in a release tag.
-struct ReleaseTrackView: View {
-    var segments: [SegmentState]
-
-    var body: some View {
-        HStack(spacing: Tokens.Row.segmentGap) {
-            ForEach(Array(segments.enumerated()), id: \.offset) { item in
-                RoundedRectangle(cornerRadius: Tokens.Row.segmentRadius, style: .continuous)
-                    .fill(item.element.tone.map(Tokens.foreground) ?? Tokens.emptySegment.color)
-                    .frame(width: Tokens.Row.segmentWidth, height: Tokens.Row.segmentHeight)
-            }
-        }
-        .accessibilityElement()
-        .accessibilityLabel(label)
-    }
-
-    private var label: String {
-        let names = ["checks", "merged", "released"]
-        let reached = zip(names, segments)
-            .filter { $0.1 != .empty }
-            .map { "\($0.0) \($0.1.rawValue)" }
-        return reached.isEmpty ? "not started" : reached.joined(separator: ", ")
-    }
-}
-
 /// Reviewer avatars, overlapping by 2 pt, each ringed in that reviewer's own state.
 ///
 /// The reviewer's GitHub picture, with initials over a login-derived colour underneath

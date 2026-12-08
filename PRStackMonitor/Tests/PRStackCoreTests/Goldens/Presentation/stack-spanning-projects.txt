@@ -1,12 +1,12 @@
 header title="Pull requests" summary="4 in review" refreshing=false attention=0
 section heading="Payments" count=1 muted=false clearAll=-
-  row id=acme/billing#650 title="An unrelated payments pull request" emphasis=normal chip=neutral/dot tint=false spine=none track=empty|empty|empty reviewers=[]+0 dismissible=false
+  row id=acme/billing#650 title="An unrelated payments pull request" emphasis=normal chip=neutral/dot tint=false spine=none reviewers=[]+0 dismissible=false
     meta num(#650) phrase(in review|neutral) age(1d) issue(PAY-650)
 section heading="Billing" count=3 muted=false clearAll=-
-  row id=acme/billing#602 title="Stack top, platform ticket" emphasis=dim chip=neutral/bar tint=false spine=down track=empty|empty|empty reviewers=[]+0 dismissible=false
+  row id=acme/billing#602 title="Stack top, platform ticket" emphasis=dim chip=neutral/bar tint=false spine=down reviewers=[]+0 dismissible=false
     meta num(#602) phrase(waiting on #601|neutral) age(1d) issue(PLT-602)
-  row id=acme/billing#601 title="Stack middle, payments ticket" emphasis=dim chip=neutral/bar tint=false spine=both track=empty|empty|empty reviewers=[]+0 dismissible=false
+  row id=acme/billing#601 title="Stack middle, payments ticket" emphasis=dim chip=neutral/bar tint=false spine=both reviewers=[]+0 dismissible=false
     meta num(#601) phrase(waiting on #600|neutral) age(1d) issue(PAY-601)
-  row id=acme/billing#600 title="Stack base, billing ticket" emphasis=normal chip=neutral/dot tint=false spine=up track=empty|empty|empty reviewers=[]+0 dismissible=false
+  row id=acme/billing#600 title="Stack base, billing ticket" emphasis=normal chip=neutral/dot tint=false spine=up reviewers=[]+0 dismissible=false
     meta num(#600) phrase(in review|neutral) age(1d) issue(BIL-600)
 footer tone=success text="synced 34s ago"

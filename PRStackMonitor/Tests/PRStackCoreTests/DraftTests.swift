@@ -190,15 +190,4 @@ final class DraftTests: XCTestCase {
         XCTAssertFalse(presented.isTinted)
         XCTAssertFalse(presented.isDismissible)
     }
-
-    /// The release track is CI, merge, tag — none of which a draft is exempt from. Its
-    /// first segment still reports what the checks say, because that is a fact about the
-    /// branch rather than a demand on the user.
-    func testTheReleaseTrackStillReportsTheChecks() throws {
-        let model = derive([draft(checks: .failing(2))])
-        let row = try XCTUnwrap(model.row(PRID(repo: "acme/web", number: 100)))
-        let presented = RowPresentation.make(row: row, showsRepoName: false, now: now)
-
-        XCTAssertEqual(presented.segments, [.failing, .empty, .empty])
-    }
 }

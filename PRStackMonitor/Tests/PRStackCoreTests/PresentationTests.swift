@@ -138,7 +138,7 @@ final class RowPresentationTests: XCTestCase {
     }
 
     /// Red checks and a changes-requested ring are both failures, and a snoozed row shows
-    /// neither: the track's checks segment empties and the ring goes grey.
+    /// neither: the ring goes grey, and the phrase says `snoozed` rather than the failure.
     func testSnoozedRowShowsNoFailures() throws {
         var pr = pullRequest()
         pr.checks = .failing(2)
@@ -146,11 +146,10 @@ final class RowPresentationTests: XCTestCase {
         let local = LocalState(snoozes: [pr.id: .until(now.addingTimeInterval(3600))])
 
         let snoozed = try present(pr, local: local)
-        XCTAssertEqual(snoozed.segments, [.empty, .empty, .empty])
         XCTAssertEqual(snoozed.reviewers.map(\.tone), [.neutral])
+        XCTAssertFalse(snoozed.meta.map(\.text).contains("2 checks failed"))
 
         let awake = try present(pr)
-        XCTAssertEqual(awake.segments, [.failing, .empty, .empty])
         XCTAssertEqual(awake.reviewers.map(\.tone), [.danger])
     }
 
@@ -238,48 +237,30 @@ final class RowPresentationTests: XCTestCase {
         XCTAssertEqual(presented.spine, SpineDraw(drawsUp: false, drawsDown: true))
     }
 
-    // MARK: - Release track
+    // MARK: - Release
 
-    func testTrackFillsLeftToRightAsTheWorkProgresses() throws {
-        var open = pullRequest(number: 201)
-        open.checks = .passing
-        XCTAssertEqual(try present(open).segments, [.passing, .empty, .empty])
-
+    func testAReleasedRowNamesItsTag() throws {
         var merged = pullRequest(number: 202)
         merged.checks = .passing
         merged.state = .merged
         merged.mergedAt = now.addingTimeInterval(-3600)
-        XCTAssertEqual(try present(merged).segments, [.passing, .passing, .empty])
 
         let released = try present(
             merged,
             local: LocalState(releaseBindings: [merged.id: "v1.4.0"])
         )
-        XCTAssertEqual(released.segments, [.passing, .passing, .passing])
         XCTAssertTrue(released.meta.map(\.text).contains("released in v1.4.0"))
     }
 
-    /// A pull request closed without merging never reached trunk, so nothing past the
-    /// first segment may fill.
-    func testClosedWithoutMergingLeavesTheTrackUnfilled() throws {
+    func testClosedWithoutMergingIsADismissibleDoneRow() throws {
         var closed = pullRequest(number: 203)
         closed.checks = .passing
         closed.state = .closed
 
         let presented = try present(closed)
 
-        XCTAssertEqual(presented.segments, [.passing, .empty, .empty])
         XCTAssertTrue(presented.isDismissible)
         XCTAssertEqual(presented.chipGlyph, .bar)
-    }
-
-    func testRunningChecksAreAmberNotFailing() throws {
-        var pr = pullRequest(number: 204)
-        pr.checks = .running
-
-        XCTAssertEqual(try present(pr).segments.first, .running)
-        XCTAssertEqual(SegmentState.running.tone, .inFlight)
-        XCTAssertNil(SegmentState.empty.tone)
     }
 
     // MARK: - Emphasis and tint

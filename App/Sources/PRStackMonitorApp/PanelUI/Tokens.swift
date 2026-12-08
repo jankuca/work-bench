@@ -134,7 +134,6 @@ enum Tokens {
     static let neutralRing = textTertiary.faded(into: field, light: 0.62, dark: 0.62)
 
     static let neutralChip = Adaptive(light: hex(0xE0E1E5), dark: hex(0x35353A))
-    static let emptySegment = Adaptive(light: hex(0xE4E4E7), dark: hex(0x38383D))
 
     /// The sleeve that wraps the chips of one stack run.
     ///
@@ -246,11 +245,7 @@ enum Tokens {
         static let pinnedSeparatorTrailingGap: CGFloat = 4
         static let pinnedSeparatorLeading: CGFloat = pinnedSeparatorLeadingGap - gap
         static let pinnedSeparatorTrailing: CGFloat = pinnedSeparatorTrailingGap + (avatarRing - 1) - gap
-        static let segmentWidth: CGFloat = 9
-        static let segmentHeight: CGFloat = 3
-        static let segmentGap: CGFloat = 2
-        static let segmentRadius: CGFloat = 2
-        /// A snoozed row's content, gutter to track. Lighter rather than hidden: the row
+        /// A snoozed row's content, chip to reviewers. Lighter rather than hidden: the row
         /// is still there and still clickable, it just stops competing with the rows that
         /// are asking for something.
         static let snoozedOpacity: Double = 0.5
