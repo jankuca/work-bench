@@ -36,12 +36,18 @@ struct AvatarImage<Fallback: View>: View {
         .task(id: url) {
             let sized = AvatarCache.sized(url, points: size)
             image = AvatarCache.shared.cached(sized)
-            if image == nil {
+            // Retried while the view stays up: the panel can be kept open for hours, and a
+            // picture that failed while offline should arrive without a reopen. A URL the
+            // cache knows is gone for good answers nil at once, without a request.
+            while image == nil, !Task.isCancelled {
                 let loaded = await AvatarCache.shared.load(sized)
                 // A new URL cancels this task, and what it loaded belongs to whoever this
                 // view showed before: it must not replace the current picture or clear it.
                 guard !Task.isCancelled else { return }
                 image = loaded
+                if image == nil {
+                    try? await Task.sleep(nanoseconds: UInt64(AvatarCache.retryDelay * 1_000_000_000))
+                }
             }
         }
     }
@@ -82,7 +88,11 @@ final class AvatarCache {
             failedUntil[url] = nil
         }
         if let image = images[url] { return image }
-        if let task = inFlight[url] { return await task.value }
+        if let task = inFlight[url] {
+            // The caller that started the task records its outcome; a waiter only reads it.
+            if case .image(let image) = await task.value { return image }
+            return nil
+        }
         let task = Task<Outcome, Never> {
             guard let (data, response) = try? await URLSession.shared.data(from: url) else {
                 return .retryLater

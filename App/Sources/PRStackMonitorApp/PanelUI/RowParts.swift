@@ -165,8 +165,9 @@ struct ReviewerAvatarsView: View {
 /// The glyph carries the state for anyone who cannot tell the fills apart.
 struct PinnedReviewersView: View {
     var reviewers: [ReviewerBadge]
-    /// Pinned reviewers past ``RowPresentation/pinnedLimit``, drawn as `+N`.
-    var overflow: Int = 0
+    /// Pinned reviewers past ``RowPresentation/pinnedLimit``, drawn as `+N` and named in
+    /// its tooltip.
+    var overflow: [ReviewerBadge] = []
     /// The row background, for the halo that cuts each badge out of its circle.
     var haloColor: Color
 
@@ -177,12 +178,13 @@ struct PinnedReviewersView: View {
                     // Earlier badges over later circles, which is the direction they reach.
                     .zIndex(Double(reviewers.count - item.offset))
             }
-            if overflow > 0 {
-                Text("+\(overflow)")
+            if !overflow.isEmpty {
+                Text("+\(overflow.count)")
                     .font(Tokens.text(9, .semibold))
                     .foregroundStyle(Tokens.textTertiary.color)
                     // Clear of the last circle's badge, which hangs into this gap.
                     .padding(.leading, Tokens.Row.pinnedBadgeOverhang)
+                    .help(overflow.map(\.pinnedDescription).joined(separator: "\n"))
             }
         }
         .accessibilityElement(children: .ignore)
@@ -226,12 +228,7 @@ struct PinnedReviewersView: View {
     }
 
     private var label: String {
-        let described = reviewers.map { reviewer in
-            guard reviewer.isOnPullRequest else { return "\(reviewer.login) not requested" }
-            return "\(reviewer.login) \(reviewer.tone.rawValue)"
-        }
-        let more = overflow > 0 ? ", and \(overflow) more" : ""
-        return "pinned: " + described.joined(separator: ", ") + more
+        "pinned: " + (reviewers + overflow).map(\.pinnedDescription).joined(separator: ", ")
     }
 }
 

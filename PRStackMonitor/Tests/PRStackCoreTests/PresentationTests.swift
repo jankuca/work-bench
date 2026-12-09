@@ -333,6 +333,7 @@ final class RowPresentationTests: XCTestCase {
         XCTAssertEqual(presented.pinnedReviewers.map(\.login), ["jan-novak", "Petra-S"])
         XCTAssertEqual(presented.pinnedReviewers.map(\.tone), [.success, .danger])
         XCTAssertTrue(presented.pinnedReviewers.allSatisfy(\.isOnPullRequest))
+        XCTAssertEqual(presented.pinnedReviewers.map(\.pinnedDescription), ["jan-novak approved", "Petra-S requested changes"])
         // Pinned reviewers do not use up the avatar limit: the others still get three.
         XCTAssertEqual(presented.reviewers.map(\.login), ["mkovac", "a1", "b2"])
         XCTAssertEqual(presented.overflowReviewers, 1)
@@ -346,6 +347,9 @@ final class RowPresentationTests: XCTestCase {
 
         XCTAssertEqual(presented.pinnedReviewers.map(\.login), Array(logins.prefix(RowPresentation.pinnedLimit)))
         XCTAssertEqual(presented.overflowPinnedReviewers, 6 - RowPresentation.pinnedLimit)
+        XCTAssertEqual(presented.overflowPinned.map(\.login), ["user5", "user6"])
+        // The folded ones are still read aloud, by name and state.
+        XCTAssertTrue(presented.accessibilityLabel.contains("user6 not requested"))
     }
 
     func testPinnedReviewerAbsentFromThePullRequestIsNeutral() throws {
