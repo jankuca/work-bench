@@ -134,8 +134,6 @@ final class HoverKeyMonitor: NSObject {
         switch action {
         case .open:
             controller.open(row: row)
-        case .markRead:
-            controller.markRead(row.memberIDs)
         case .dismiss:
             controller.dismiss(row.id)
         case .openIssue:

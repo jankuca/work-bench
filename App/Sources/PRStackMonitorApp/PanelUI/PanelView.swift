@@ -31,7 +31,6 @@ struct PanelView: View {
             PanelHeaderView(
                 header: controller.panel.header,
                 onRefresh: { controller.refresh() },
-                onMarkAllRead: { controller.markAllRead() },
                 onOpenSettings: { controller.openSettings() },
                 onQuit: { controller.quit() }
             )
@@ -46,7 +45,6 @@ struct PanelView: View {
 
             PanelFooterView(
                 footer: controller.panel.footer,
-                onMarkAllRead: { controller.markAllRead() },
                 onOpenSettings: { controller.openSettings() },
                 onToggleProgress: { showingProgress.toggle() },
                 isProgressShown: showingProgress
@@ -180,7 +178,6 @@ struct PanelView: View {
                 onOpenIssue: { controller.open($0.url) },
                 // `memberIDs` rather than `id`: on a collapsed row these reach every layer
                 // folded into it, and on any other row it is the row's own id.
-                onMarkRead: { controller.markRead(row.memberIDs) },
                 onSnooze: { controller.snooze(row.memberIDs, $0) },
                 onWake: { controller.wake(row.memberIDs) },
                 onOpenMember: { controller.open(member: $0) },

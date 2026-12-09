@@ -122,7 +122,6 @@ final class DraftTests: XCTestCase {
             sections: [],
             showsRepoNames: false,
             attentionCount: 0,
-            unreadCount: 0,
             summary: PanelSummary(openCount: 4, draftCount: 0, shippingCount: 2)
         )
         let presented = PanelPresentation.make(model: model, status: .unconfigured, now: now)
@@ -134,7 +133,6 @@ final class DraftTests: XCTestCase {
             sections: [],
             showsRepoNames: false,
             attentionCount: 0,
-            unreadCount: 0,
             summary: PanelSummary(openCount: 4, draftCount: 2, shippingCount: 1)
         )
         let presented = PanelPresentation.make(model: model, status: .unconfigured, now: now)
@@ -146,45 +144,33 @@ final class DraftTests: XCTestCase {
             sections: [],
             showsRepoNames: false,
             attentionCount: 0,
-            unreadCount: 0,
             summary: PanelSummary(openCount: 0, draftCount: 1, shippingCount: 0)
         )
         let presented = PanelPresentation.make(model: model, status: .unconfigured, now: now)
         XCTAssertEqual(presented.header.summary, "1 draft")
     }
 
-    // MARK: - Unread
+    // MARK: - Change digest
 
-    /// Marking a draft ready for review is the transition the panel exists to notice. With
-    /// drafts off it shows up as the row appearing for the first time; with drafts on the
-    /// row is already there, so the read digest has to carry it or the change is silent.
-    func testMarkingADraftReadyMakesTheRowUnread() throws {
+    /// Marking a draft ready for review is the transition the panel exists to notice, so it
+    /// has to change the digest an `Until any change` snooze compares against.
+    func testMarkingADraftReadyChangesTheDigest() {
         let wip = draft()
-        let snapshot = RawSnapshot(viewerLogin: "viewer", pullRequests: [wip])
-        var local = LocalState.empty
-        local.markRead([wip.id], in: snapshot)
-
-        // Read as it stands: no dot.
-        let before = Derivation.derive(snapshot: snapshot, local: local, now: now)
-        XCTAssertEqual(try XCTUnwrap(before.row(wip.id)).isUnread, false)
-
         var ready = wip
         ready.isDraft = false
-        let after = Derivation.derive(
-            snapshot: RawSnapshot(viewerLogin: "viewer", pullRequests: [ready]),
-            local: local,
-            now: now
+        XCTAssertNotEqual(
+            ChangeDigest.make(for: wip, releaseStage: .unmerged),
+            ChangeDigest.make(for: ready, releaseStage: .unmerged)
         )
-        XCTAssertEqual(try XCTUnwrap(after.row(ready.id)).isUnread, true)
     }
 
     /// And the digest of everything that is not a draft is unchanged, so upgrading to a
-    /// build that knows about drafts does not mark a whole panel unread.
+    /// build that knows about drafts does not wake every `Until any change` snooze.
     func testTheDigestOfANonDraftIsUnchanged() {
         var ready = draft()
         ready.isDraft = false
         XCTAssertFalse(
-            ReadDigest.make(for: ready, releaseStage: .unmerged).value.contains("dr=")
+            ChangeDigest.make(for: ready, releaseStage: .unmerged).value.contains("dr=")
         )
     }
 
@@ -203,16 +189,5 @@ final class DraftTests: XCTestCase {
         XCTAssertEqual(presented.emphasis, .dim)
         XCTAssertFalse(presented.isTinted)
         XCTAssertFalse(presented.isDismissible)
-    }
-
-    /// The release track is CI, merge, tag — none of which a draft is exempt from. Its
-    /// first segment still reports what the checks say, because that is a fact about the
-    /// branch rather than a demand on the user.
-    func testTheReleaseTrackStillReportsTheChecks() throws {
-        let model = derive([draft(checks: .failing(2))])
-        let row = try XCTUnwrap(model.row(PRID(repo: "acme/web", number: 100)))
-        let presented = RowPresentation.make(row: row, showsRepoName: false, now: now)
-
-        XCTAssertEqual(presented.segments, [.failing, .empty, .empty])
     }
 }

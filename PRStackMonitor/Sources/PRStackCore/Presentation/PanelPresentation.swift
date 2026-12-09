@@ -374,9 +374,6 @@ public struct FooterPresentation: Equatable, Sendable {
     /// because every row on screen is still true (IMPLEMENTATION_PLAN §4). What the user
     /// needs to know is that project headings may be behind, which is a footnote.
     public var linearNote: String?
-    /// Hidden when there is nothing unread, so the panel does not offer an action that
-    /// would do nothing.
-    public var showsMarkAllRead: Bool
     /// The steps of the current-or-last sync, for the popover the sync label opens. Empty
     /// when no sync has ever run — the label is then only a label, with nothing to reveal.
     ///
@@ -394,7 +391,6 @@ public struct FooterPresentation: Equatable, Sendable {
         detail: String? = nil,
         errorMessage: String? = nil,
         linearNote: String? = nil,
-        showsMarkAllRead: Bool,
         progressSteps: [SyncStepPresentation] = []
     ) {
         self.syncTone = syncTone
@@ -403,7 +399,6 @@ public struct FooterPresentation: Equatable, Sendable {
         self.detail = detail
         self.errorMessage = errorMessage
         self.linearNote = linearNote
-        self.showsMarkAllRead = showsMarkAllRead
         self.progressSteps = progressSteps
     }
 }
@@ -863,9 +858,6 @@ public struct PanelPresentation: Equatable, Sendable {
                 .nonEmpty,
             errorMessage: errorMessage(for: status.github),
             linearNote: linearNote(for: status.linear),
-            // Offering `Mark all read` with nothing unread is offering an action that
-            // does nothing.
-            showsMarkAllRead: model.unreadCount > 0,
             progressSteps: progressSteps
         )
     }

@@ -90,7 +90,7 @@ enum Tokens {
     static let amberChip = Adaptive(light: hex(0xFFF8C5), dark: hex(0x3D3113))
     static let amberText = Adaptive(light: hex(0x7A5200), dark: hex(0xF0C463))
 
-    /// Indigo. Unread dot, Linear links, `Clear all`.
+    /// Indigo. Linear links, `Clear all`.
     static let accent = Adaptive(light: hex(0x5E6AD2), dark: hex(0x8B95E8))
     static let accentChip = Adaptive(light: hex(0xECECF8), dark: hex(0x262A45))
 
@@ -134,7 +134,6 @@ enum Tokens {
     static let neutralRing = textTertiary.faded(into: field, light: 0.62, dark: 0.62)
 
     static let neutralChip = Adaptive(light: hex(0xE0E1E5), dark: hex(0x35353A))
-    static let emptySegment = Adaptive(light: hex(0xE4E4E7), dark: hex(0x38383D))
 
     /// The sleeve that wraps the chips of one stack run.
     ///
@@ -211,9 +210,6 @@ enum Tokens {
         static let horizontalMargin: CGFloat = 6
         static let cornerRadius: CGFloat = 7
         static let gap: CGFloat = 9
-        /// Always reserved, so a row never shifts when it is marked read.
-        static let unreadGutter: CGFloat = 5
-        static let unreadDot: CGFloat = 5
         static let chip: CGFloat = 16
         static let chipRadius: CGFloat = 5
         static let chipDot: CGFloat = 6
@@ -249,11 +245,7 @@ enum Tokens {
         static let pinnedSeparatorTrailingGap: CGFloat = 4
         static let pinnedSeparatorLeading: CGFloat = pinnedSeparatorLeadingGap - gap
         static let pinnedSeparatorTrailing: CGFloat = pinnedSeparatorTrailingGap + (avatarRing - 1) - gap
-        static let segmentWidth: CGFloat = 9
-        static let segmentHeight: CGFloat = 3
-        static let segmentGap: CGFloat = 2
-        static let segmentRadius: CGFloat = 2
-        /// A snoozed row's content, gutter to track. Lighter rather than hidden: the row
+        /// A snoozed row's content, chip to reviewers. Lighter rather than hidden: the row
         /// is still there and still clickable, it just stops competing with the rows that
         /// are asking for something.
         static let snoozedOpacity: Double = 0.5

@@ -28,7 +28,6 @@ final class RowMenuPresenter: NSObject {
 
     /// What an item does, carried in its `representedObject`.
     private enum Command {
-        case markRead
         case openIssue(URL)
         case wake
         case snooze(SnoozeOption)
@@ -47,9 +46,6 @@ final class RowMenuPresenter: NSObject {
     /// each can still be opened or woken without waking the rest.
     func presentRowMenu(for row: RowPresentation) {
         let menu = NSMenu(title: row.title)
-        if row.supports(.markRead) {
-            menu.addItem(item(RowAction.markRead.title, .markRead))
-        }
         for issue in row.issues {
             menu.addItem(item("Open \(issue.identifier)", .openIssue(issue.url)))
         }
@@ -169,7 +165,6 @@ final class RowMenuPresenter: NSObject {
         let ids = targets
         targets = []
         switch command {
-        case .markRead: controller.markRead(ids)
         case .openIssue(let url): controller.open(url)
         case .wake: controller.wake(ids)
         case .snooze(let option): controller.snooze(ids, option)

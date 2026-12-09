@@ -7,8 +7,7 @@ import Foundation
 /// **A row with no previous emits nothing.** Cold start is only the general case of this:
 /// `previous == nil` yields an empty list, so a relaunch never replays history as fresh
 /// activity, and a pull request appearing for the first time — which on the first poll is
-/// *every* pull request — is not a transition either. The unread dot is what says "new to
-/// you"; it comes from the persisted read digests and is a separate mechanism.
+/// *every* pull request — is not a transition either.
 ///
 /// **Effective state is what gets diffed, not raw status.** A pull request that goes
 /// `checksFailing` during its snooze writes `checksFailing` into the previous model, so at
@@ -61,8 +60,7 @@ enum EventDiff {
         // on the row being awake *now*. Comments that arrived during a snooze are not
         // announced at wake: the previous model is rewritten on every poll, including the
         // sleeping ones, so the delta at wake covers the last poll only. That is the
-        // intended reading — the row's unread dot already carries "something happened
-        // here", and a snooze is a request not to be told about it.
+        // intended reading — a snooze is a request not to be told about it.
         if !after.isSuppressed {
             let delta = after.pullRequest.commentCount - before.pullRequest.commentCount
             if delta > 0 {

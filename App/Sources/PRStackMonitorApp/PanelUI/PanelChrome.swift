@@ -5,7 +5,6 @@ import PRStackCore
 struct PanelHeaderView: View {
     var header: HeaderPresentation
     var onRefresh: () -> Void
-    var onMarkAllRead: () -> Void
     var onOpenSettings: () -> Void
     var onQuit: () -> Void
 
@@ -40,8 +39,6 @@ struct PanelHeaderView: View {
             .accessibilityLabel("Refresh")
 
             Menu {
-                Button("Mark all read", action: onMarkAllRead)
-                Divider()
                 Button("Settings…", action: onOpenSettings)
                 Divider()
                 // The only way out of the app that does not involve Activity Monitor.
@@ -331,14 +328,13 @@ struct HeadingOverviewView: View {
     }
 }
 
-/// Sync dot, `synced 34s ago`, `Mark all read`, `Settings`.
+/// Sync dot, `synced 34s ago`, `Settings`.
 ///
 /// The dot-and-label is a control, not just a readout: clicking it opens a popover of the
 /// sync's steps — live while a poll runs, the last sync's between them. It stays a plain label
 /// until a sync has actually produced steps, so there is nothing to open onto an empty list.
 struct PanelFooterView: View {
     var footer: FooterPresentation
-    var onMarkAllRead: () -> Void
     var onOpenSettings: () -> Void
     /// Toggles the step card, which ``PanelView`` owns and overlays — the footer only asks for
     /// it, so the card can float above the rows rather than being clipped inside the footer.
@@ -360,15 +356,6 @@ struct PanelFooterView: View {
                         .help(footer.detail ?? note)
                 }
                 Spacer(minLength: 0)
-                if footer.showsMarkAllRead {
-                    Button("Mark all read", action: onMarkAllRead)
-                        .buttonStyle(.plain)
-                        .font(Tokens.text(11.5))
-                        .foregroundStyle(Tokens.textSecondary.color)
-                    Rectangle()
-                        .fill(Tokens.separator.color)
-                        .frame(width: 1, height: 11)
-                }
                 Button("Settings", action: onOpenSettings)
                     .buttonStyle(.plain)
                     .font(Tokens.text(11.5))

@@ -84,12 +84,12 @@ extension RawSnapshot: Codable {
     }
 }
 
-/// A digest of the fields whose change makes a row unread.
+/// A digest of the fields whose change wakes an `Until any change` snooze.
 ///
 /// The value is a canonical string, not a hash: Swift's `hashValue` is seeded per
-/// process, so a hash-based digest would differ on every launch and mark the whole
-/// panel unread on relaunch.
-public struct ReadDigest: Hashable, Sendable, Codable {
+/// process, so a hash-based digest would differ on every launch and wake every such
+/// snooze on relaunch.
+public struct ChangeDigest: Hashable, Sendable, Codable {
     public let value: String
 
     public init(value: String) {
@@ -104,14 +104,12 @@ public struct ReadDigest: Hashable, Sendable, Codable {
     /// both are the point:
     ///
     /// - With drafts off, every digest is byte for byte what it was before drafts existed,
-    ///   so upgrading does not invalidate the persisted digests and mark the whole panel
-    ///   unread for people who never asked for this.
+    ///   so upgrading does not invalidate the persisted snooze digests and wake every
+    ///   `Until any change` snooze for people who never asked for this.
     /// - Marking a draft ready for review changes the digest with nothing else about the
-    ///   pull request having moved, which is what puts the unread dot on it. That
-    ///   transition is one the panel is *for* — with drafts off it shows up as the row
-    ///   appearing, and with drafts on the row is already there, so it needs to be said
-    ///   some other way.
-    public static func make(for pullRequest: PullRequest, releaseStage: ReleaseStage) -> ReadDigest {
+    ///   pull request having moved, which is what wakes a snooze waiting on any change.
+    ///   That transition is one the panel is *for*.
+    public static func make(for pullRequest: PullRequest, releaseStage: ReleaseStage) -> ChangeDigest {
         let lastComment = pullRequest.lastCommentAt.map { String(Int($0.timeIntervalSince1970.rounded())) } ?? "-"
         var parts = [
             "rd=" + (pullRequest.reviewDecision?.rawValue ?? "-"),
@@ -122,7 +120,7 @@ public struct ReadDigest: Hashable, Sendable, Codable {
             "rs=" + releaseStage.digestToken
         ]
         if pullRequest.isDraft { parts.append("dr=1") }
-        return ReadDigest(value: parts.joined(separator: ";"))
+        return ChangeDigest(value: parts.joined(separator: ";"))
     }
 }
 
@@ -195,8 +193,6 @@ public struct LocalState: Equatable, Sendable {
     /// Kept apart from `snoozes` because it outlives the snooze it caused: it is what stops
     /// a row the user woke by hand from being put straight back to sleep on the next poll.
     public var autoSnoozed: [PRID: AutoSnooze]
-    /// The digest recorded the last time the panel was open, or `Mark all read` was used.
-    public var readDigests: [PRID: ReadDigest]
     /// Permanent pull request → release tag bindings, written by the release tracker at M6.
     public var releaseBindings: [PRID: String]
     /// Merged pull requests still waiting for a tag, keyed the same way as everything else.
@@ -246,7 +242,6 @@ public struct LocalState: Equatable, Sendable {
         dismissed: Set<PRID> = [],
         snoozes: [PRID: Snooze] = [:],
         autoSnoozed: [PRID: AutoSnooze] = [:],
-        readDigests: [PRID: ReadDigest] = [:],
         releaseBindings: [PRID: String] = [:],
         unboundMerges: [PRID: UnboundMerge] = [:],
         mergeAnchors: [PRID: MergeAnchor] = [:],
@@ -257,7 +252,6 @@ public struct LocalState: Equatable, Sendable {
         self.dismissed = dismissed
         self.snoozes = snoozes
         self.autoSnoozed = autoSnoozed
-        self.readDigests = readDigests
         self.releaseBindings = releaseBindings
         self.unboundMerges = unboundMerges
         self.mergeAnchors = mergeAnchors
@@ -302,32 +296,6 @@ public struct LocalState: Equatable, Sendable {
             }
             .prefix(max(0, limit))
             .map(\.id)
-    }
-
-    /// Records read digests for `ids` as those pull requests stand in `snapshot`.
-    ///
-    /// This is what opening the panel does, and what `Mark all read` does on demand
-    /// (IMPLEMENTATION_PLAN §2). Ids absent from the snapshot are ignored.
-    public mutating func markRead<Ids: Sequence>(_ ids: Ids, in snapshot: RawSnapshot)
-    where Ids.Element == PRID {
-        let byID = Dictionary(
-            snapshot.pullRequests.map { ($0.id, $0) },
-            uniquingKeysWith: { first, _ in first }
-        )
-        let index = MergeChain.headIndex(snapshot.pullRequests)
-        for id in ids {
-            guard let pullRequest = byID[id] else { continue }
-            // Read `self` fully before mutating it, rather than nesting the lookup inside
-            // the subscript assignment.
-            let stage = Derivation.releaseStage(for: pullRequest, in: index, local: self)
-            let digest = ReadDigest.make(for: pullRequest, releaseStage: stage)
-            readDigests[id] = digest
-        }
-    }
-
-    /// `Mark all read` — every pull request in the snapshot.
-    public mutating func markAllRead(in snapshot: RawSnapshot) {
-        markRead(snapshot.pullRequests.map(\.id), in: snapshot)
     }
 
     // MARK: - Release tracking
@@ -629,7 +597,6 @@ extension LocalState: Codable {
         /// never written: each entry becomes a time snooze.
         case snoozedUntil
         case autoSnoozed
-        case readDigests
         case releaseBindings
         case unboundMerges
         case mergeAnchors
@@ -645,6 +612,9 @@ extension LocalState: Codable {
         // they have ever set because of a single bad key. That also bounds the damage from
         // any id built through an unvalidated path — a hand-edited file, or a future caller
         // of a public initialiser — to the entry itself.
+        //
+        // Files written while the panel tracked unread rows also carry `readDigests`. That
+        // key is no longer read and is dropped on the next write.
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let dismissed = try container.decodeIfPresent([String].self, forKey: .dismissed) ?? []
         // Each entry decoded on its own, for the same reason as the ids: a snooze kind a
@@ -660,7 +630,6 @@ extension LocalState: Codable {
         // Absent from every file written before stacked pull requests were snoozed on their
         // own. Empty is right for one: each stack waiting on an open parent is snoozed once.
         let autoSnoozed = try container.decodeIfPresent([String: LossyAutoSnooze].self, forKey: .autoSnoozed) ?? [:]
-        let digests = try container.decodeIfPresent([String: String].self, forKey: .readDigests) ?? [:]
         let bindings = try container.decodeIfPresent([String: String].self, forKey: .releaseBindings) ?? [:]
         let merges = try container.decodeIfPresent([String: UnboundMerge].self, forKey: .unboundMerges) ?? [:]
         // Absent from every file written before nested merges were followed. An empty map
@@ -682,7 +651,6 @@ extension LocalState: Codable {
             dismissed: Set(dismissed.compactMap(PRID.init(rawValue:))),
             snoozes: LocalState.rekey(snoozed) { $0 },
             autoSnoozed: LocalState.rekey(autoSnoozed.compactMapValues(\.record)) { $0 },
-            readDigests: LocalState.rekey(digests) { ReadDigest(value: $0) },
             releaseBindings: LocalState.rekey(bindings) { $0 },
             unboundMerges: LocalState.rekey(merges) { $0 },
             mergeAnchors: LocalState.rekey(anchors) { $0 },
@@ -704,7 +672,6 @@ extension LocalState: Codable {
         try container.encode(dismissed.map(\.rawValue).sorted(), forKey: .dismissed)
         try container.encode(LocalState.stringKeyed(snoozes) { $0 }, forKey: .snoozes)
         try container.encode(LocalState.stringKeyed(autoSnoozed) { $0 }, forKey: .autoSnoozed)
-        try container.encode(LocalState.stringKeyed(readDigests) { $0.value }, forKey: .readDigests)
         try container.encode(LocalState.stringKeyed(releaseBindings) { $0 }, forKey: .releaseBindings)
         try container.encode(LocalState.stringKeyed(unboundMerges) { $0 }, forKey: .unboundMerges)
         try container.encode(LocalState.stringKeyed(mergeAnchors) { $0 }, forKey: .mergeAnchors)

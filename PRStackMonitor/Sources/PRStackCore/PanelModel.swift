@@ -13,7 +13,6 @@ public struct PanelRow: Equatable, Sendable {
     public var isSuppressed: Bool
     /// What the row is waiting for, while it is suppressed — the meta line says it.
     public var snooze: Snooze?
-    public var isUnread: Bool
     public var spine: SpinePosition
     public var runBase: PRID?
     public var stackRoot: PRID?
@@ -25,7 +24,6 @@ public struct PanelRow: Equatable, Sendable {
         isAttention: Bool,
         isSuppressed: Bool,
         snooze: Snooze?,
-        isUnread: Bool,
         spine: SpinePosition,
         runBase: PRID?,
         stackRoot: PRID?
@@ -36,7 +34,6 @@ public struct PanelRow: Equatable, Sendable {
         self.isAttention = isAttention
         self.isSuppressed = isSuppressed
         self.snooze = snooze
-        self.isUnread = isUnread
         self.spine = spine
         self.runBase = runBase
         self.stackRoot = stackRoot
@@ -159,7 +156,6 @@ public struct PanelModel: Equatable, Sendable {
     /// Rows that are ready to merge and not snoozed — the icon's green badge.
     public var readyCount: Int
     public var attentionCount: Int
-    public var unreadCount: Int
     public var summary: PanelSummary
 
     /// `readyCount` defaults to zero for the same reason ``PanelSummary/draftCount`` does:
@@ -170,27 +166,17 @@ public struct PanelModel: Equatable, Sendable {
         showsRepoNames: Bool,
         readyCount: Int = 0,
         attentionCount: Int,
-        unreadCount: Int,
         summary: PanelSummary
     ) {
         self.sections = sections
         self.showsRepoNames = showsRepoNames
         self.readyCount = readyCount
         self.attentionCount = attentionCount
-        self.unreadCount = unreadCount
         self.summary = summary
     }
 
     public var rows: [PanelRow] { sections.flatMap(\.rows) }
 
-    /// Unread rows that are not snoozed — the menu bar's dot.
-    ///
-    /// The row keeps its own dot either way: something did change, and the panel is where
-    /// the user goes to see what. What a snooze takes away is the icon asking them to come
-    /// and look, which is the same thing it takes away from the two badges.
-    public var awakeUnreadCount: Int {
-        rows.filter { $0.isUnread && !$0.isSuppressed }.count
-    }
     public var isEmpty: Bool { sections.isEmpty }
 
     public func row(_ id: PRID) -> PanelRow? {

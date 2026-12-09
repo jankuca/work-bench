@@ -13,7 +13,6 @@ final class SyncProgressTests: XCTestCase {
             sections: [],
             showsRepoNames: false,
             attentionCount: 0,
-            unreadCount: 0,
             summary: PanelSummary(openCount: 0, shippingCount: 0)
         )
     }

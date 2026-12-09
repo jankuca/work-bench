@@ -5,8 +5,7 @@ import Foundation
 // The seam is deliberate and it is not the usual one. Colour is named semantically
 // (``StatusTone``) and resolved to literal values in `PanelUI/Tokens.swift`; wording,
 // ordering and *which* elements exist are decided here. That puts every rule worth a test
-// — the status phrase, the meta line's composition, the release track, the spine's
-// direction — in a module that builds and tests on Linux, and leaves the AppKit layer
+// — the status phrase, the meta line's composition, the spine's direction — in a module that builds and tests on Linux, and leaves the AppKit layer
 // with nothing but geometry and colour.
 //
 // It moves one thing across the line that `PanelModel` had left on the view's side: the
@@ -29,9 +28,9 @@ public enum StatusTone: String, Hashable, Sendable {
     case success
     /// Purple. Merged, waiting for a release tag.
     case merged
-    /// Amber. No ``RowStatus`` maps to it — the release track's running segment is the
-    /// only thing that carries it, since IMPLEMENTATION_PLAN §3 removed the amber pulsing
-    /// deploy state the design used it for.
+    /// Amber. No ``RowStatus`` maps to it — the footer's syncing and stale states carry it,
+    /// since IMPLEMENTATION_PLAN §3 removed the amber pulsing deploy state the design used
+    /// it for.
     case inFlight
     /// Indigo. A link affordance, never a state signal — which is why the Linear
     /// identifier is the one other colour the meta line permits.
@@ -59,25 +58,6 @@ public enum TitleEmphasis: String, Hashable, Sendable {
     case normal
     /// Weight 560, primary text. Attention rows.
     case strong
-}
-
-/// One of the three 9×3 pt release segments.
-public enum SegmentState: String, Hashable, Sendable {
-    case empty
-    case passing
-    case failing
-    case running
-
-    /// `nil` is the unfilled track colour rather than a state — an empty segment is a
-    /// stage not reached, not a stage that went grey.
-    public var tone: StatusTone? {
-        switch self {
-        case .empty: return nil
-        case .passing: return .success
-        case .failing: return .danger
-        case .running: return .inFlight
-        }
-    }
 }
 
 /// Which way the sleeve around the chips continues out of this row. Neither direction
@@ -225,13 +205,11 @@ public struct CollapsedMember: Hashable, Sendable {
     public var id: PRID
     public var title: String
     public var url: URL
-    public var isUnread: Bool
 
-    public init(id: PRID, title: String, url: URL, isUnread: Bool) {
+    public init(id: PRID, title: String, url: URL) {
         self.id = id
         self.title = title
         self.url = url
-        self.isUnread = isUnread
     }
 
     /// `#1402 Title`, truncated the way the snooze submenus truncate.
@@ -255,12 +233,8 @@ public struct RowPresentation: Equatable, Sendable {
     public var title: String
     public var emphasis: TitleEmphasis
     public var url: URL
-    /// The indigo gutter dot. The 5 pt gutter is reserved either way, so rows never
-    /// shift when this flips.
-    public var isUnread: Bool
-    /// The warm row tint. Attention and nothing else — snooze suppresses it, and unread
-    /// never causes it (IMPLEMENTATION_PLAN §5; the tint is the panel's only "act on
-    /// this" signal, and spending it on "something changed" would make it mean neither).
+    /// The warm row tint. Attention and nothing else — snooze suppresses it
+    /// (IMPLEMENTATION_PLAN §5; the tint is the panel's only "act on this" signal).
     public var isTinted: Bool
     public var chipTone: StatusTone
     public var chipGlyph: ChipGlyph
@@ -278,7 +252,6 @@ public struct RowPresentation: Equatable, Sendable {
     public var reviewers: [ReviewerBadge]
     /// Reviewers past ``avatarLimit``, rendered as `+2`.
     public var overflowReviewers: Int
-    public var segments: [SegmentState]
     /// Done rows carry a ✕. Every keyboard action needs a pointer affordance (§5).
     public var isDismissible: Bool
     /// Snoozed, with its condition not met yet. The meta line already says what it waits
@@ -303,7 +276,6 @@ public struct RowPresentation: Equatable, Sendable {
         title: String,
         emphasis: TitleEmphasis,
         url: URL,
-        isUnread: Bool,
         isTinted: Bool,
         chipTone: StatusTone,
         chipGlyph: ChipGlyph,
@@ -313,7 +285,6 @@ public struct RowPresentation: Equatable, Sendable {
         overflowPinned: [ReviewerBadge] = [],
         reviewers: [ReviewerBadge],
         overflowReviewers: Int,
-        segments: [SegmentState],
         isDismissible: Bool,
         isSnoozed: Bool,
         snoozeTargets: [SnoozeTarget] = [],
@@ -325,7 +296,6 @@ public struct RowPresentation: Equatable, Sendable {
         self.title = title
         self.emphasis = emphasis
         self.url = url
-        self.isUnread = isUnread
         self.isTinted = isTinted
         self.chipTone = chipTone
         self.chipGlyph = chipGlyph
@@ -335,7 +305,6 @@ public struct RowPresentation: Equatable, Sendable {
         self.overflowPinned = overflowPinned
         self.reviewers = reviewers
         self.overflowReviewers = overflowReviewers
-        self.segments = segments
         self.isDismissible = isDismissible
         self.isSnoozed = isSnoozed
         self.snoozeTargets = snoozeTargets
@@ -348,10 +317,10 @@ public struct RowPresentation: Equatable, Sendable {
     public var isCollapsed: Bool { !collapsedMembers.isEmpty }
 
     /// Every pull request the row's actions apply to: the folded members of a collapsed
-    /// row, or the row's own pull request. `Mark read`, `Wake` and `Snooze` act on all of
-    /// them — a collapsed row that woke only the one it is named after would leave the rest
-    /// asleep behind a row that no longer says they are there. Opening is the exception:
-    /// it opens the bottom-most, and marks only that one read.
+    /// row, or the row's own pull request. `Wake` and `Snooze` act on all of them — a
+    /// collapsed row that woke only the one it is named after would leave the rest asleep
+    /// behind a row that no longer says they are there. Opening is the exception: it opens
+    /// the bottom-most.
     public var memberIDs: [PRID] {
         isCollapsed ? collapsedMembers.map(\.id) : [id]
     }
@@ -374,7 +343,6 @@ public struct RowPresentation: Equatable, Sendable {
         if !allPinned.isEmpty {
             parts.append("pinned: " + allPinned.map(\.pinnedDescription).joined(separator: ", "))
         }
-        if isUnread { parts.append("unread") }
         return parts.joined(separator: ", ")
     }
 
@@ -406,7 +374,6 @@ public struct RowPresentation: Equatable, Sendable {
             title: pullRequest.title,
             emphasis: emphasis(for: row),
             url: pullRequest.url,
-            isUnread: row.isUnread,
             isTinted: row.isAttention,
             chipTone: tone,
             // The bar is "waiting on something else", which is what a snooze is. The slash a
@@ -418,7 +385,6 @@ public struct RowPresentation: Equatable, Sendable {
             overflowPinned: Array(pinnedReviewers.dropFirst(pinnedLimit)),
             reviewers: Array(reviewers.prefix(avatarLimit)),
             overflowReviewers: max(0, reviewers.count - avatarLimit),
-            segments: segments(for: row, isSnoozed: isSnoozed),
             isDismissible: row.status.belongsInDone,
             // `snooze` is already nil once the condition is met, so this is "asleep now"
             // rather than "has ever been snoozed".
@@ -443,11 +409,11 @@ public struct RowPresentation: Equatable, Sendable {
     /// The number is the one thing of the bottom-most's the row does not show: the phrase
     /// says `3 snoozed` in its place, and a number would read as though the row were one
     /// pull request with a count beside it. The age is the newest of the members', because
-    /// the row stands for all of them — paired with the unread dot, which is lit by any of
-    /// them, it is how a change to a layer that has no row of its own still shows.
+    /// the row stands for all of them, so a change to a layer that has no row of its own
+    /// still shows.
     ///
-    /// No reviewers and no release track: a snoozed row already greys both out, and
-    /// three pull requests' worth of either would be noise on the row meant to remove it.
+    /// No reviewers: a snoozed row already greys them out, and three pull requests' worth
+    /// would be noise on the row meant to remove it.
     public static func collapsed(_ rows: [PanelRow], showsRepoName: Bool, now: Date) -> RowPresentation {
         precondition(!rows.isEmpty, "A collapsed row needs at least one member")
         let top = rows[0]
@@ -471,7 +437,6 @@ public struct RowPresentation: Equatable, Sendable {
             title: pullRequest.title,
             emphasis: .dim,
             url: pullRequest.url,
-            isUnread: rows.contains(where: \.isUnread),
             isTinted: false,
             chipTone: .neutral,
             chipGlyph: .bar,
@@ -484,7 +449,6 @@ public struct RowPresentation: Equatable, Sendable {
             meta: meta,
             reviewers: [],
             overflowReviewers: 0,
-            segments: [],
             isDismissible: false,
             isSnoozed: true,
             issueURL: bottom.primaryIssue?.url,
@@ -493,8 +457,7 @@ public struct RowPresentation: Equatable, Sendable {
                 CollapsedMember(
                     id: row.id,
                     title: row.pullRequest.title,
-                    url: row.pullRequest.url,
-                    isUnread: row.isUnread
+                    url: row.pullRequest.url
                 )
             }
         )
@@ -543,8 +506,7 @@ public struct RowPresentation: Equatable, Sendable {
     ///
     /// Design 2a shows `3 new comments` on one row, which this does not reproduce:
     /// comment activity is not a ``RowStatus`` and a second phrase would break the
-    /// single-status rule (§2). The gutter dot already says something changed, and the
-    /// pull request page says what.
+    /// single-status rule (§2). The pull request page says what changed.
     static func phrase(for row: PanelRow) -> String {
         // Snoozed is the status the row shows while it sleeps. A conflict or a red check
         // under it is not news the user asked to hear, and the phrase is the one place on
@@ -627,49 +589,6 @@ public struct RowPresentation: Equatable, Sendable {
         }
         let reference = row.pullRequest.mergedAt ?? row.pullRequest.updatedAt
         return RelativeTime.past(since: reference, now: now)
-    }
-
-    // MARK: Release track
-
-    /// Segment 1 is CI, segment 2 fills on merge to trunk, segment 3 when a matching tag
-    /// contains the merge commit. No pulse — there is no fourth thing to be in flight
-    /// between (§3).
-    ///
-    /// A snoozed row's failing checks read as an empty segment rather than a red one: the
-    /// track is the last place on the row a failure could still be shouted from.
-    private static func segments(for row: PanelRow, isSnoozed: Bool) -> [SegmentState] {
-        let checks: SegmentState
-        switch row.pullRequest.checks.state {
-        case .noChecks: checks = .empty
-        case .running: checks = .running
-        case .passing: checks = .passing
-        case .failing: checks = isSnoozed ? .empty : .failing
-        }
-
-        let merged: SegmentState
-        let released: SegmentState
-        switch row.releaseStage {
-        case .unmerged:
-            merged = .empty
-            released = .empty
-        case .mergedAwaitingTag, .deploying, .mergedIntoPullRequest:
-            merged = .passing
-            released = .empty
-        // The change merged, and then stopped. Nothing shipped and nothing failed a
-        // deploy, so the third segment stays empty rather than turning red — PRD §10 is
-        // explicit that an untagged merge is quiet by design, not an error.
-        case .mergedIntoAbandonedPullRequest, .mergedIntoBranch, .mergedWithoutReleases:
-            merged = .passing
-            released = .empty
-        case .released:
-            merged = .passing
-            released = .passing
-        case .deployFailed:
-            merged = .passing
-            released = .failing
-        }
-
-        return [checks, merged, released]
     }
 
     // MARK: Reviewers

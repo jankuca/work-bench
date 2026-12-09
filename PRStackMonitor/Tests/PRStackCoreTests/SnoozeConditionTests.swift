@@ -382,10 +382,7 @@ final class SnoozeConditionTests: XCTestCase {
         XCTAssertEqual(model.summary, PanelSummary(openCount: 1, shippingCount: 0, snoozedCount: 3))
         XCTAssertEqual(model.attentionCount, 0)
         XCTAssertEqual(model.readyCount, 0)
-        // All four are unread — none has a digest — but only the awake one lights the icon.
-        XCTAssertEqual(model.unreadCount, 4)
-        XCTAssertEqual(model.awakeUnreadCount, 1)
-        XCTAssertEqual(IconState.resolve(model: model, status: PanelStatus(github: .connected)), .unread)
+        XCTAssertEqual(IconState.resolve(model: model, status: PanelStatus(github: .connected)), .idle)
 
         let panel = PanelPresentation.make(model: model, status: PanelStatus(github: .connected), now: now)
         XCTAssertEqual(panel.header.summary, "1 in review · 3 snoozed")
@@ -422,7 +419,7 @@ final class SnoozeConditionTests: XCTestCase {
     func testEveryKindRoundTrips() throws {
         let snoozes: [PRID: Snooze] = [
             id(1): .until(Date(timeIntervalSince1970: 1_767_960_000)),
-            id(2): .anyChange(digest: ReadDigest(value: "rd=-;ck=passing"), updatedAt: Date(timeIntervalSince1970: 1_767_000_000)),
+            id(2): .anyChange(digest: ChangeDigest(value: "rd=-;ck=passing"), updatedAt: Date(timeIntervalSince1970: 1_767_000_000)),
             id(3): .merged(id(10)),
             id(4): .released(id(11, repo: "acme/api")),
             id(5): .nextRelease(repository: "acme/web", baseline: nil),

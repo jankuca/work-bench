@@ -138,7 +138,7 @@ final class RowPresentationTests: XCTestCase {
     }
 
     /// Red checks and a changes-requested ring are both failures, and a snoozed row shows
-    /// neither: the track's checks segment empties and the ring goes grey.
+    /// neither: the ring goes grey, and the phrase says `snoozed` rather than the failure.
     func testSnoozedRowShowsNoFailures() throws {
         var pr = pullRequest()
         pr.checks = .failing(2)
@@ -146,11 +146,10 @@ final class RowPresentationTests: XCTestCase {
         let local = LocalState(snoozes: [pr.id: .until(now.addingTimeInterval(3600))])
 
         let snoozed = try present(pr, local: local)
-        XCTAssertEqual(snoozed.segments, [.empty, .empty, .empty])
         XCTAssertEqual(snoozed.reviewers.map(\.tone), [.neutral])
+        XCTAssertFalse(snoozed.meta.map(\.text).contains("2 checks failed"))
 
         let awake = try present(pr)
-        XCTAssertEqual(awake.segments, [.failing, .empty, .empty])
         XCTAssertEqual(awake.reviewers.map(\.tone), [.danger])
     }
 
@@ -159,7 +158,7 @@ final class RowPresentationTests: XCTestCase {
         let target = PRID(repo: "acme/web", number: 4127)
         let cases: [(Snooze, String)] = [
             (.until(now.addingTimeInterval(90 * 60)), "wakes in 2h"),
-            (.anyChange(digest: ReadDigest(value: "x"), updatedAt: now), "until any change"),
+            (.anyChange(digest: ChangeDigest(value: "x"), updatedAt: now), "until any change"),
             (.merged(target), "until #4127 is merged"),
             (.released(target), "until #4127 is released"),
             (.nextRelease(repository: "acme/web", baseline: nil), "until the next release")
@@ -181,7 +180,6 @@ final class RowPresentationTests: XCTestCase {
                 isAttention: false,
                 isSuppressed: false,
                 snooze: nil,
-                isUnread: false,
                 spine: .none,
                 runBase: nil,
                 stackRoot: nil
@@ -239,67 +237,45 @@ final class RowPresentationTests: XCTestCase {
         XCTAssertEqual(presented.spine, SpineDraw(drawsUp: false, drawsDown: true))
     }
 
-    // MARK: - Release track
+    // MARK: - Release
 
-    func testTrackFillsLeftToRightAsTheWorkProgresses() throws {
-        var open = pullRequest(number: 201)
-        open.checks = .passing
-        XCTAssertEqual(try present(open).segments, [.passing, .empty, .empty])
-
+    func testAReleasedRowNamesItsTag() throws {
         var merged = pullRequest(number: 202)
         merged.checks = .passing
         merged.state = .merged
         merged.mergedAt = now.addingTimeInterval(-3600)
-        XCTAssertEqual(try present(merged).segments, [.passing, .passing, .empty])
 
         let released = try present(
             merged,
             local: LocalState(releaseBindings: [merged.id: "v1.4.0"])
         )
-        XCTAssertEqual(released.segments, [.passing, .passing, .passing])
         XCTAssertTrue(released.meta.map(\.text).contains("released in v1.4.0"))
     }
 
-    /// A pull request closed without merging never reached trunk, so nothing past the
-    /// first segment may fill.
-    func testClosedWithoutMergingLeavesTheTrackUnfilled() throws {
+    func testClosedWithoutMergingIsADismissibleDoneRow() throws {
         var closed = pullRequest(number: 203)
         closed.checks = .passing
         closed.state = .closed
 
         let presented = try present(closed)
 
-        XCTAssertEqual(presented.segments, [.passing, .empty, .empty])
         XCTAssertTrue(presented.isDismissible)
         XCTAssertEqual(presented.chipGlyph, .bar)
     }
 
-    func testRunningChecksAreAmberNotFailing() throws {
-        var pr = pullRequest(number: 204)
-        pr.checks = .running
-
-        XCTAssertEqual(try present(pr).segments.first, .running)
-        XCTAssertEqual(SegmentState.running.tone, .inFlight)
-        XCTAssertNil(SegmentState.empty.tone)
-    }
-
     // MARK: - Emphasis and tint
 
-    /// The tint is attention and nothing else. Unread is the gutter dot's job — the two
-    /// are different questions and the panel answers them in different places (§5).
-    func testTintTracksAttentionNotUnread() throws {
+    /// The tint is attention and nothing else (§5).
+    func testTintTracksAttention() throws {
         var attention = pullRequest(number: 301)
         attention.mergeable = .conflicting
         let attentionRow = try present(attention)
         XCTAssertTrue(attentionRow.isTinted)
-        XCTAssertTrue(attentionRow.isUnread)
         XCTAssertEqual(attentionRow.emphasis, .strong)
 
         var calm = pullRequest(number: 302)
         calm.reviewDecision = .approved
-        // Never seen before, so unread — and still untinted.
         let calmRow = try present(calm)
-        XCTAssertTrue(calmRow.isUnread)
         XCTAssertFalse(calmRow.isTinted)
         XCTAssertEqual(calmRow.emphasis, .normal)
     }
@@ -537,7 +513,6 @@ final class PanelPresentationTests: XCTestCase {
             sections: [],
             showsRepoNames: false,
             attentionCount: 0,
-            unreadCount: 0,
             summary: PanelSummary(openCount: 4, shippingCount: 0)
         )
         let presented = PanelPresentation.make(model: model, status: .unconfigured, now: now)
@@ -723,7 +698,6 @@ final class PanelPresentationTests: XCTestCase {
             sections: [],
             showsRepoNames: false,
             attentionCount: 0,
-            unreadCount: 0,
             summary: PanelSummary(openCount: 1, shippingCount: 0)
         )
         func footer(interval: TimeInterval?, syncedAgo: TimeInterval) -> FooterPresentation {
@@ -842,21 +816,6 @@ final class PanelPresentationTests: XCTestCase {
             "bad credentials"
         )
         XCTAssertNil(try panel("panel-2a").footer.detail)
-    }
-
-    func testMarkAllReadHidesWithNothingUnread() throws {
-        let fixture = try Fixtures.load("panel-2a")
-        var local = fixture.resolvedLocal()
-        local.markAllRead(in: fixture.snapshot)
-
-        let presented = PanelPresentation.make(
-            model: Derivation.derive(snapshot: fixture.snapshot, local: local, now: fixture.now),
-            status: PanelStatus(github: .connected, lastSyncedAt: fixture.now),
-            now: fixture.now
-        )
-
-        XCTAssertFalse(presented.footer.showsMarkAllRead)
-        XCTAssertTrue(try panel("panel-2a").footer.showsMarkAllRead)
     }
 
     func testAttentionCountSurvivesAReachableSource() throws {

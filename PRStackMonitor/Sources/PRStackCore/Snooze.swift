@@ -17,11 +17,11 @@ import Foundation
 public enum Snooze: Hashable, Sendable {
     /// Wakes at a wall-clock time — `1 day`, `1 week`, `Until Monday`.
     case until(Date)
-    /// Wakes the moment anything about the pull request changes: what its read digest
+    /// Wakes the moment anything about the pull request changes: what its change digest
     /// covers (reviews, checks, conflicts, comments, release) and anything else GitHub
     /// counts as an update, such as a push. The baseline is the pull request as it stood
     /// when it was snoozed.
-    case anyChange(digest: ReadDigest, updatedAt: Date)
+    case anyChange(digest: ChangeDigest, updatedAt: Date)
     /// Wakes when another pull request merges — or closes, since a pull request that was
     /// closed is never going to merge and the snooze would otherwise never end.
     case merged(PRID)
@@ -63,7 +63,7 @@ extension Snooze: Codable {
             self = .until(try container.decode(Date.self, forKey: .until))
         case .anyChange:
             self = .anyChange(
-                digest: ReadDigest(value: try container.decode(String.self, forKey: .digest)),
+                digest: ChangeDigest(value: try container.decode(String.self, forKey: .digest)),
                 updatedAt: try container.decode(Date.self, forKey: .updatedAt)
             )
         case .merged, .released:
@@ -204,7 +204,7 @@ extension LocalState {
                 local: self
             )
             chosen = .anyChange(
-                digest: ReadDigest.make(for: pullRequest, releaseStage: stage),
+                digest: ChangeDigest.make(for: pullRequest, releaseStage: stage),
                 updatedAt: pullRequest.updatedAt
             )
         case .nextRelease:
@@ -442,7 +442,7 @@ extension Derivation {
         case .until(let deadline):
             return context.now < deadline
         case .anyChange(let digest, let updatedAt):
-            return ReadDigest.make(for: pullRequest, releaseStage: releaseStage) == digest
+            return ChangeDigest.make(for: pullRequest, releaseStage: releaseStage) == digest
                 && pullRequest.updatedAt <= updatedAt
         case .merged(let target):
             if context.local.releaseBindings[target] != nil { return false }

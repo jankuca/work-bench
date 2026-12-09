@@ -85,11 +85,11 @@ public final class InMemoryStateStore: StateStore, @unchecked Sendable {
 
 /// `state.json` — atomic writes, sorted keys, schema-versioned.
 ///
-/// The file holds dismissals, snooze deadlines, read digests, release bindings and the
+/// The file holds dismissals, snooze deadlines, release bindings and the
 /// unbound merges that give the merged-pull-request query its lower bound. Only part of it
 /// re-derives if it is lost: bindings and unbound merges come back from the next poll
-/// (except a merge older than that query's cold-start floor, which stays stranded), read
-/// digests cost one burst of false unread, and a lost snooze wakes its row early.
+/// (except a merge older than that query's cold-start floor, which stays stranded), and a
+/// lost snooze wakes its row early.
 /// Dismissal tombstones re-derive from nothing at all, which is why an unreadable file is
 /// moved aside rather than overwritten.
 public final class FileStateStore: StateStore, @unchecked Sendable {

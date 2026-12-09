@@ -1,19 +1,19 @@
 header title="Pull requests" summary="6 in review" refreshing=false attention=0
 section heading="Billing" count=2 muted=false clearAll=-
-  row id=acme/billing#1301 title="Billing, also no milestone" emphasis=normal chip=neutral/dot tint=false unread=true spine=none track=empty|empty|empty reviewers=[]+0 dismissible=false
+  row id=acme/billing#1301 title="Billing, also no milestone" emphasis=normal chip=neutral/dot tint=false spine=none reviewers=[]+0 dismissible=false
     meta num(#1301) phrase(in review|neutral) age(1d) issue(BIL-1301)
-  row id=acme/billing#1300 title="Billing, no milestone" emphasis=normal chip=neutral/dot tint=false unread=true spine=none track=empty|empty|empty reviewers=[]+0 dismissible=false
+  row id=acme/billing#1300 title="Billing, no milestone" emphasis=normal chip=neutral/dot tint=false spine=none reviewers=[]+0 dismissible=false
     meta num(#1300) phrase(in review|neutral) age(1d) issue(BIL-1300)
 section heading="Payments / Beta" count=2 muted=false clearAll=-
-  row id=acme/billing#1311 title="Payments, also in Beta" emphasis=normal chip=neutral/dot tint=false unread=true spine=none track=empty|empty|empty reviewers=[]+0 dismissible=false
+  row id=acme/billing#1311 title="Payments, also in Beta" emphasis=normal chip=neutral/dot tint=false spine=none reviewers=[]+0 dismissible=false
     meta num(#1311) phrase(in review|neutral) age(1d) issue(PAY-1311)
-  row id=acme/billing#1310 title="Payments, in Beta" emphasis=normal chip=neutral/dot tint=false unread=true spine=none track=empty|empty|empty reviewers=[]+0 dismissible=false
+  row id=acme/billing#1310 title="Payments, in Beta" emphasis=normal chip=neutral/dot tint=false spine=none reviewers=[]+0 dismissible=false
     meta num(#1310) phrase(in review|neutral) age(1d) issue(PAY-1310)
 section heading="Search" count=2 muted=false clearAll=-
   subsection heading="Search v2" count=1
-    row id=acme/billing#1321 title="Search, in Search v2" emphasis=normal chip=neutral/dot tint=false unread=true spine=none track=empty|empty|empty reviewers=[]+0 dismissible=false
+    row id=acme/billing#1321 title="Search, in Search v2" emphasis=normal chip=neutral/dot tint=false spine=none reviewers=[]+0 dismissible=false
       meta num(#1321) phrase(in review|neutral) age(1d) issue(SRC-1321)
   subsection heading="No milestone" count=1
-    row id=acme/billing#1320 title="Search, no milestone" emphasis=normal chip=neutral/dot tint=false unread=true spine=none track=empty|empty|empty reviewers=[]+0 dismissible=false
+    row id=acme/billing#1320 title="Search, no milestone" emphasis=normal chip=neutral/dot tint=false spine=none reviewers=[]+0 dismissible=false
       meta num(#1320) phrase(in review|neutral) age(1d) issue(SRC-1320)
-footer tone=success text="synced 34s ago" markAllRead=true
+footer tone=success text="synced 34s ago"

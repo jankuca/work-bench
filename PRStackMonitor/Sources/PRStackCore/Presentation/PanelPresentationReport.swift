@@ -4,8 +4,8 @@ import Foundation
 ///
 /// The sibling of ``PanelModelReport``, and it exists for the same reason one level up:
 /// the panel is built on a Mac and the rules that decide what it says are not. This
-/// renders every string and every semantic role the row view consumes, so the wording,
-/// the meta line's composition and the release track can be pinned by a golden in a Linux
+/// renders every string and every semantic role the row view consumes, so the wording
+/// and the meta line's composition can be pinned by a golden in a Linux
 /// container — leaving the AppKit layer holding only geometry and colour, which a golden
 /// could not check anyway.
 public enum PanelPresentationReport {
@@ -67,7 +67,6 @@ public enum PanelPresentationReport {
         if panel.footer.isSyncing { footer.append("syncing=true") }
         if let error = panel.footer.errorMessage { footer.append("error=\(quoted(error))") }
         if let linear = panel.footer.linearNote { footer.append("linear=\(quoted(linear))") }
-        footer.append("markAllRead=\(panel.footer.showsMarkAllRead)")
         lines.append(footer.joined(separator: " "))
         return lines.joined(separator: "\n") + "\n"
     }
@@ -104,9 +103,7 @@ public enum PanelPresentationReport {
             + " emphasis=\(row.emphasis.rawValue)"
             + " chip=\(row.chipTone.rawValue)/\(row.chipGlyph.rawValue)"
             + " tint=\(row.isTinted)"
-            + " unread=\(row.isUnread)"
             + " spine=\(spine(row.spine))"
-            + " track=\(row.segments.map(\.rawValue).joined(separator: "|"))"
             // Only when something is pinned, so every golden without pins is untouched.
             + (row.pinnedReviewers.isEmpty ? "" : " pinned=[\(pinned(row.pinnedReviewers))]+\(row.overflowPinnedReviewers)")
             + " reviewers=[\(reviewers)]+\(row.overflowReviewers)"

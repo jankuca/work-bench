@@ -132,14 +132,5 @@
   },
   "local": {
     "releaseBindings": { "acme/billing#3990": "v1.4.0" }
-  },
-  "readAsOfSnapshot": [
-    "acme/billing#4014",
-    "acme/billing#4012",
-    "acme/billing#4008",
-    "acme/billing#4030",
-    "acme/billing#4001",
-    "acme/web#4051",
-    "acme/web#3975"
-  ]
+  }
 }

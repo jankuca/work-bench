@@ -92,22 +92,6 @@ final class PanelController: ObservableObject {
     /// The status the previous derivation ran under, for the connection transitions that
     /// cannot come out of a snapshot.
     private var previousStatus: PanelStatus?
-    /// The read digests as they stood *before* this open, while the panel is open.
-    ///
-    /// Opening rewrites the digests — that is what clears unread — but the rows on screen
-    /// have to keep the dots that made the user open it. So the authoritative `local` is
-    /// rewritten immediately and the panel derives against this copy until it closes.
-    /// Reading unread off the rewritten digests instead would blank every dot in the frame
-    /// the panel appears in, which is the one frame they exist for.
-    private var digestsWhileOpen: [PRID: ReadDigest]?
-    /// Whether the open panel is the thing the user is looking at.
-    ///
-    /// True for the whole of an autoclosing panel's life — losing the foreground is what
-    /// closes it. It comes apart from "open" only when the user has asked the panel to stay
-    /// open (``AppDefaults/PanelDismissal/manual``): the panel then sits on screen behind
-    /// another app, and what turns on this flag is whether a poll landing under it counts as
-    /// having been seen.
-    private var isPanelFocused = true
 
     private let source: any PanelSource
     private let clock: () -> Date
@@ -192,16 +176,6 @@ final class PanelController: ObservableObject {
     /// poll lands under it — the alternative is a blank panel for as long as GitHub takes,
     /// which is the one thing a menu bar app cannot afford.
     func panelDidOpen() {
-        // Opening activates the app, so the panel starts in the foreground however it is set
-        // to dismiss.
-        isPanelFocused = true
-        // Unread is "changed since the panel was last open", so opening is what rewrites
-        // the digests — including the rows the poll below is about to refresh, which get
-        // rewritten again when it lands. The icon drops out of `unread` from here; it
-        // never drops out of action-needed, which only the pull requests can clear.
-        digestsWhileOpen = local.readDigests
-        local.markAllRead(in: snapshot)
-        persist()
         // Row 3 of the interval table. Set before the poll below, so the 30-second cadence
         // is what the poll it starts is measured from.
         engine.setPanelOpen(true)
@@ -213,41 +187,12 @@ final class PanelController: ObservableObject {
     /// happens when the user has asked the panel to stay open; an autoclosing one is already
     /// gone by the time this could fire.
     ///
-    /// Coming back is a second opening as far as unread is concerned: whatever landed while
-    /// the panel sat behind another app is being looked at now, so the menu bar drops it.
-    /// The frozen digests are deliberately **not** rewritten with it — the dots those rows
-    /// carry are exactly what the user has come back to read, and blanking them on the click
-    /// that returns focus is the failure ``panelDidOpen()`` freezes them to avoid.
-    ///
-    /// Going away is what re-freezes them, and it is the other half of the same idea: the
-    /// visit is over, everything it showed has been seen, and the next one starts from here.
-    /// A panel that stays open for a working day would otherwise still be comparing against
-    /// the digests of the morning, so rows the user read hours ago would keep their dots
-    /// forever — the dot has to mean "since you last looked", and with the panel never
-    /// closing this is the only moment that can be.
-    ///
-    /// Losing the foreground also stops the next poll being counted as seen, which is what
-    /// puts the dot back — in the menu bar and on the row — for work that arrives while the
-    /// user is elsewhere.
+    /// Only losing the foreground does anything: the pointer has gone somewhere else, and
+    /// no move event will say so while the app is in the background. Left set, the
+    /// highlight would sit on a row nothing is over for as long as the panel stays there.
     func panelDidChangeFocus(_ isFocused: Bool) {
-        // `digestsWhileOpen` is the panel-is-open flag: nil from ``panelDidClose()`` onwards,
-        // and activation happens all day with the panel closed.
-        guard digestsWhileOpen != nil, isPanelFocused != isFocused else { return }
-        isPanelFocused = isFocused
-        guard isFocused else {
-            // Nothing is written: `local` was already brought up to date by the open, by the
-            // focus that preceded this, and by every poll that landed between them. This
-            // only stops the panel deriving against a copy the user has since read past.
-            digestsWhileOpen = local.readDigests
-            // The pointer has gone somewhere else, and no move event will say so while the
-            // app is in the background: left set, the highlight would sit on a row nothing
-            // is over for as long as the panel stays there.
-            hovered = nil
-            rebuild()
-            return
-        }
-        local.markAllRead(in: snapshot)
-        persist()
+        guard !isFocused, hovered != nil else { return }
+        hovered = nil
         rebuild()
     }
 
@@ -264,7 +209,6 @@ final class PanelController: ObservableObject {
         progressConsumer = nil
         progressContinuation?.finish()
         progressContinuation = nil
-        digestsWhileOpen = nil
         // The pointer is not over anything once there is nothing to be over. Left set, the
         // next open would begin with a keyboard target the user cannot see.
         hovered = nil
@@ -442,13 +386,6 @@ final class PanelController: ObservableObject {
         guard generation == pollGeneration, !product.pullRequests.isEmpty else { return }
 
         snapshot = snapshot.replacing(product.pullRequests, viewerLogin: product.viewerLogin)
-        // A row the user is looking at while it refreshes has been seen, exactly as it has
-        // when a whole poll lands under an open panel. `digestsWhileOpen` stays frozen at
-        // the open, so the dots that made them open it are still on screen.
-        if digestsWhileOpen != nil {
-            local.markAllRead(in: snapshot)
-            persist()
-        }
         rebuild()
     }
 
@@ -557,19 +494,6 @@ final class PanelController: ObservableObject {
             // rather than asked for separately — these are exactly the repositories the
             // user authors pull requests in (IMPLEMENTATION_PLAN §3).
             AppDefaults.noteRepositories(snapshot.pullRequests.map(\.repo))
-            // A poll that lands under a panel the user is looking at has been seen, so it is
-            // read. `digestsWhileOpen` stays frozen at the open, so the dots for it still
-            // appear on screen — what this clears is the menu bar, which would otherwise
-            // light up for activity the user is looking straight at.
-            //
-            // A panel left open behind another app is *not* being looked at, and a poll
-            // landing there is exactly the activity the menu bar exists to announce. Without
-            // the focus half of this condition, choosing to keep the panel open would cost
-            // the user the icon for as long as they left it that way
-            // (``panelDidChangeFocus(_:)``).
-            if digestsWhileOpen != nil, isPanelFocused {
-                local.markAllRead(in: snapshot)
-            }
             persist()
             for warning in product.warnings {
                 NSLog("PRStackMonitor: %@", warning.description)
@@ -622,35 +546,6 @@ final class PanelController: ObservableObject {
     ///
     /// Each is reachable three ways — pointer, key, and VoiceOver rotor — and all three
     /// land here rather than each growing its own copy of the rule.
-    func markAllRead() {
-        local.markAllRead(in: snapshot)
-        persist()
-        // Unlike opening, this one is asked for explicitly, so the dots go now rather than
-        // at the next open — an action that visibly does nothing has been pressed twice.
-        // Only while the panel is open: with it closed there is nothing frozen to update,
-        // and writing one here would freeze the digests outside an open.
-        if digestsWhileOpen != nil { digestsWhileOpen = local.readDigests }
-        rebuild()
-    }
-
-    /// One row, on demand — the `R` key and the row menu.
-    ///
-    /// Unlike ``markAllRead()`` this is about a row the user is looking at, so it also
-    /// rewrites the frozen copy the open panel derives from: leaving the dot on a row the
-    /// user just marked read is the same failure as an action that visibly does nothing.
-    func markRead(_ id: PRID) {
-        markRead([id])
-    }
-
-    /// Every pull request a row stands for — all the layers of a collapsed one at once,
-    /// under one write and one rebuild.
-    func markRead(_ ids: [PRID]) {
-        local.markRead(ids, in: snapshot)
-        persist()
-        if digestsWhileOpen != nil { digestsWhileOpen = local.readDigests }
-        rebuild()
-    }
-
     func dismiss(_ id: PRID) {
         // Tombstone plus release cleanup, in `LocalState` so the two cannot drift apart
         // here and in `clearDone`.
@@ -746,24 +641,15 @@ final class PanelController: ObservableObject {
         NSWorkspace.shared.open(url)
     }
 
-    /// Clicking a row opens the pull request **and marks it read** (PRD §8).
-    ///
-    /// The two belong together: the dot means "changed since you last looked", and having
-    /// just looked is exactly what a click is. Opening the URL without this leaves a dot on
-    /// the one row the user can be certain has been seen.
-    ///
-    /// A collapsed row opens its bottom-most layer — the one it is named after — and marks
-    /// only that one read: the others were not opened.
+    /// Clicking a row opens the pull request (PRD §8). A collapsed row opens its
+    /// bottom-most layer — the one it is named after.
     func open(row: RowPresentation) {
         open(row.url)
-        markRead(row.id)
     }
 
-    /// One layer of a collapsed row, from the row menu or the rotor. The same pair as a
-    /// click on its own row would be.
+    /// One layer of a collapsed row, from the row menu or the rotor.
     func open(member: CollapsedMember) {
         open(member.url)
-        markRead(member.id)
     }
 
     /// The row as the panel currently presents it, for the callers that hold only an id —
@@ -846,16 +732,11 @@ final class PanelController: ObservableObject {
     private func rebuild() {
         let now = clock()
 
-        // While the panel is open the rows are compared against the digests as they stood
-        // at the open, not against the ones that open rewrote.
-        var deriving = local
-        if let digestsWhileOpen { deriving.readDigests = digestsWhileOpen }
-
         // What the footer measures staleness against: data older than one interval is
         // behind its own schedule, whatever that schedule currently is (§4).
         status.pollInterval = engine.schedule.interval
 
-        let derived = Derivation.derive(snapshot: snapshot, local: deriving, previous: previous, now: now)
+        let derived = Derivation.derive(snapshot: snapshot, local: local, previous: previous, now: now)
         // Connection transitions are diffed here rather than in derivation: a poll that
         // failed produces no snapshot to diff, and the model is unchanged precisely
         // because it failed.
@@ -890,27 +771,10 @@ final class PanelController: ObservableObject {
                 icon: IconState.resolve(
                     github: status.github,
                     readyCount: derived.model.readyCount,
-                    attentionCount: derived.model.attentionCount,
-                    unreadCount: liveUnreadCount(in: derived.model)
+                    attentionCount: derived.model.attentionCount
                 )
             )
         )
-    }
-
-    /// Unread as the *menu bar* reads it: against the authoritative digests rather than
-    /// the frozen copy an open panel renders from, and only for rows that are awake — a
-    /// snoozed row keeps its dot in the panel but does not light the icon.
-    ///
-    /// With the panel closed the two are the same value. With it open this is zero until
-    /// something new actually lands, which is what "opening the panel clears unread"
-    /// means for the icon while the dots stay on screen underneath it.
-    private func liveUnreadCount(in model: PanelModel) -> Int {
-        model.rows.filter { row in
-            !row.isSuppressed && local.readDigests[row.id] != ReadDigest.make(
-                for: row.pullRequest,
-                releaseStage: row.releaseStage
-            )
-        }.count
     }
 }
 
@@ -1328,7 +1192,6 @@ extension PanelModel {
         sections: [],
         showsRepoNames: false,
         attentionCount: 0,
-        unreadCount: 0,
         summary: PanelSummary(openCount: 0, shippingCount: 0)
     )
 }
