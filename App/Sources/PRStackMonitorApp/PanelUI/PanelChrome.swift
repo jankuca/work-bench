@@ -122,7 +122,7 @@ struct SectionHeaderView: View {
     var onToggle: () -> Void
     var onClearAll: () -> Void
 
-    @State private var isRowHovered = false
+    @ViewState private var isRowHovered = false
 
     var body: some View {
         HStack(alignment: .center, spacing: 8) {
@@ -172,7 +172,7 @@ struct SubsectionHeaderView: View {
     var isFirst: Bool
     var onToggle: () -> Void
 
-    @State private var isRowHovered = false
+    @ViewState private var isRowHovered = false
 
     var body: some View {
         HStack(alignment: .center, spacing: 6) {
@@ -222,7 +222,7 @@ private struct HeadingToggle<Label: View>: View {
     var onToggle: () -> Void
     @ViewBuilder var label: Label
 
-    @State private var isHovering = false
+    @ViewState private var isHovering = false
 
     private var showsChevron: Bool {
         isHovering || (isCollapsed && isRowHovered)
