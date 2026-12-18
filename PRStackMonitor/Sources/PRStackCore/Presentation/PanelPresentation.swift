@@ -524,7 +524,8 @@ public struct PanelPresentation: Equatable, Sendable {
         status: PanelStatus,
         now: Date,
         syncProgress: SyncProgress? = nil,
-        collapsed: Set<HeadingID> = []
+        collapsed: Set<HeadingID> = [],
+        pinnedReviewers: PinnedReviewers = .none
     ) -> PanelPresentation {
         let targets = snoozeTargets(in: model)
         // Collapsing runs per subsection rather than over the section's whole list: a run
@@ -534,7 +535,12 @@ public struct PanelPresentation: Equatable, Sendable {
             collapsingSnoozedLayers(rows).map { segment in
                 if segment.count == 1 {
                     let row = segment[0]
-                    var presented = RowPresentation.make(row: row, showsRepoName: model.showsRepoNames, now: now)
+                    var presented = RowPresentation.make(
+                        row: row,
+                        showsRepoName: model.showsRepoNames,
+                        now: now,
+                        pinned: pinnedReviewers
+                    )
                     if presented.supports(.snooze) {
                         presented.snoozeTargets = targets(row)
                     }

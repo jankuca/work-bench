@@ -145,20 +145,62 @@ public enum MetaToken: Hashable, Sendable {
 
 // MARK: - Reviewers
 
-/// One avatar. The image is not fetched at M3 — initials over a login-derived colour
-/// index stand in, which is also the fallback when a fetch fails later.
+/// One avatar: the picture at ``avatarURL`` where there is one, with initials over a
+/// login-derived colour as the fallback while it loads or when it fails.
 public struct ReviewerBadge: Hashable, Sendable {
     public var login: String
     public var initials: String
     public var avatarURL: URL?
-    /// The 3 pt ring: this reviewer's own state, not the row's.
+    /// The 3 pt ring: this reviewer's own state, not the row's. On a pinned reviewer, the
+    /// fill of the whole circle.
     public var tone: StatusTone
+    /// False only for a pinned reviewer who has neither reviewed nor been asked — the one
+    /// kind of badge that stands for nobody on the pull request itself.
+    public var isOnPullRequest: Bool
+    /// What the reviewer actually did, for words rather than colour: ``tone`` folds three
+    /// states into neutral and greys changes-requested on a snoozed row. Nil when unknown.
+    public var state: ReviewState?
 
-    public init(login: String, initials: String, avatarURL: URL?, tone: StatusTone) {
+    public init(
+        login: String,
+        initials: String,
+        avatarURL: URL?,
+        tone: StatusTone,
+        isOnPullRequest: Bool = true,
+        state: ReviewState? = nil
+    ) {
         self.login = login
         self.initials = initials
         self.avatarURL = avatarURL
         self.tone = tone
+        self.isOnPullRequest = isOnPullRequest
+        self.state = state
+    }
+
+    /// `login approved`, `login not requested` — how a pinned reviewer is read aloud and
+    /// listed in the `+N` tooltip.
+    public var pinnedDescription: String {
+        guard isOnPullRequest else { return "\(login) not requested" }
+        let described: String
+        switch state {
+        case .approved: described = "approved"
+        case .changesRequested: described = "requested changes"
+        case .commented: described = "commented"
+        case .dismissed: described = "review dismissed"
+        case .requested, .pending: described = "review requested"
+        case nil: described = "reviewing"
+        }
+        return "\(login) \(described)"
+    }
+
+    /// GitHub's picture for a login the pull request did not report one for — a pinned
+    /// reviewer nobody has asked yet. `github.com/<login>.png` redirects to the same image
+    /// the API would have returned. Nil for anything that is not a plausible login, so a
+    /// typo in Settings cannot become an arbitrary path.
+    public static func profilePictureURL(for login: String) -> URL? {
+        let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-"))
+        guard !login.isEmpty, login.unicodeScalars.allSatisfy(allowed.contains) else { return nil }
+        return URL(string: "https://github.com/\(login).png")
     }
 
     /// Up to two letters. Login parts win over raw prefixes, so `jan-kuca` reads `JK`
@@ -204,6 +246,10 @@ public struct CollapsedMember: Hashable, Sendable {
 public struct RowPresentation: Equatable, Sendable {
     /// At most this many avatars render; the rest become a count.
     public static let avatarLimit = 3
+    /// At most this many pinned circles render; the rest become a count after them. A
+    /// handful is the intent, and a long list typed into Settings would otherwise push the
+    /// title off a 440 pt panel.
+    public static let pinnedLimit = 4
 
     public var id: PRID
     public var title: String
@@ -220,6 +266,15 @@ public struct RowPresentation: Equatable, Sendable {
     public var chipGlyph: ChipGlyph
     public var spine: SpineDraw
     public var meta: [MetaToken]
+    /// The repository's pinned reviewers (``PinnedReviewers``), in the order the user
+    /// listed them, present whether or not the pull request has them. Drawn first, as
+    /// solid status circles, and never counted against ``avatarLimit``.
+    public var pinnedReviewers: [ReviewerBadge]
+    /// Pinned reviewers past ``pinnedLimit``, in pinned order. Drawn only as `+2`, but
+    /// kept whole so the count's tooltip and the row's VoiceOver label can name them.
+    public var overflowPinned: [ReviewerBadge]
+    public var overflowPinnedReviewers: Int { overflowPinned.count }
+    /// Everyone else, pinned reviewers removed.
     public var reviewers: [ReviewerBadge]
     /// Reviewers past ``avatarLimit``, rendered as `+2`.
     public var overflowReviewers: Int
@@ -254,6 +309,8 @@ public struct RowPresentation: Equatable, Sendable {
         chipGlyph: ChipGlyph,
         spine: SpineDraw,
         meta: [MetaToken],
+        pinnedReviewers: [ReviewerBadge] = [],
+        overflowPinned: [ReviewerBadge] = [],
         reviewers: [ReviewerBadge],
         overflowReviewers: Int,
         segments: [SegmentState],
@@ -274,6 +331,8 @@ public struct RowPresentation: Equatable, Sendable {
         self.chipGlyph = chipGlyph
         self.spine = spine
         self.meta = meta
+        self.pinnedReviewers = pinnedReviewers
+        self.overflowPinned = overflowPinned
         self.reviewers = reviewers
         self.overflowReviewers = overflowReviewers
         self.segments = segments
@@ -307,6 +366,14 @@ public struct RowPresentation: Equatable, Sendable {
     public var accessibilityLabel: String {
         var parts = [title]
         parts.append(contentsOf: meta.map(\.text))
+        // The pinned circles are the one part of the trailing cluster the user asked to
+        // always see, so they are read too; the row is one element and would hide them.
+        // Every pinned reviewer, the ones folded into `+N` included: the count is all the
+        // eye gets, but the ear has no tooltip to hover for the rest.
+        let allPinned = pinnedReviewers + overflowPinned
+        if !allPinned.isEmpty {
+            parts.append("pinned: " + allPinned.map(\.pinnedDescription).joined(separator: ", "))
+        }
         if isUnread { parts.append("unread") }
         return parts.joined(separator: ", ")
     }
@@ -316,7 +383,12 @@ public struct RowPresentation: Equatable, Sendable {
     public var mergeTargets: [SnoozeTarget] { snoozeTargets.filter(\.isOpen) }
     public var releaseTargets: [SnoozeTarget] { snoozeTargets }
 
-    public static func make(row: PanelRow, showsRepoName: Bool, now: Date) -> RowPresentation {
+    public static func make(
+        row: PanelRow,
+        showsRepoName: Bool,
+        now: Date,
+        pinned: PinnedReviewers = .none
+    ) -> RowPresentation {
         let pullRequest = row.pullRequest
         // A snoozed row is grey, whatever it would otherwise be. The status underneath is
         // still the row's — it comes back the moment the row wakes — but red and green are
@@ -324,7 +396,10 @@ public struct RowPresentation: Equatable, Sendable {
         // stop.
         let isSnoozed = row.snooze != nil
         let tone = isSnoozed ? StatusTone.neutral : StatusTone(row.status)
-        let reviewers = badges(for: pullRequest.reviews, isSnoozed: isSnoozed)
+        let (pinnedReviewers, reviewers) = split(
+            badges(for: pullRequest.reviews, isSnoozed: isSnoozed),
+            pinning: pinned.logins(for: pullRequest.repo)
+        )
 
         return RowPresentation(
             id: row.id,
@@ -339,6 +414,8 @@ public struct RowPresentation: Equatable, Sendable {
             chipGlyph: isSnoozed ? .bar : ChipGlyph(row.status),
             spine: SpineDraw(row.spine),
             meta: metaTokens(row: row, tone: tone, showsRepoName: showsRepoName, now: now),
+            pinnedReviewers: Array(pinnedReviewers.prefix(pinnedLimit)),
+            overflowPinned: Array(pinnedReviewers.dropFirst(pinnedLimit)),
             reviewers: Array(reviewers.prefix(avatarLimit)),
             overflowReviewers: max(0, reviewers.count - avatarLimit),
             segments: segments(for: row, isSnoozed: isSnoozed),
@@ -615,11 +692,41 @@ public struct RowPresentation: Equatable, Sendable {
                     login: review.login,
                     initials: ReviewerBadge.initials(for: review.login),
                     avatarURL: review.avatarURL,
-                    tone: isSnoozed && review.state == .changesRequested ? .neutral : StatusTone(review.state)
+                    tone: isSnoozed && review.state == .changesRequested ? .neutral : StatusTone(review.state),
+                    state: review.state
                 )
             )
         }
         return badges
+    }
+
+    /// Takes the pinned logins out of `badges` and returns them first, in pinned order.
+    ///
+    /// Matched without regard to case: the user types logins by hand and GitHub does not
+    /// care how they are capitalised. A pinned reviewer the pull request has never heard of
+    /// gets a neutral badge under the spelling the user typed — present, asked nothing, no
+    /// verdict — which is the whole point of pinning: the row says they have not looked.
+    static func split(
+        _ badges: [ReviewerBadge],
+        pinning logins: [String]
+    ) -> (pinned: [ReviewerBadge], rest: [ReviewerBadge]) {
+        guard !logins.isEmpty else { return ([], badges) }
+        let pinnedKeys = Set(logins.map { $0.lowercased() })
+        var byLogin: [String: ReviewerBadge] = [:]
+        for badge in badges where byLogin[badge.login.lowercased()] == nil {
+            byLogin[badge.login.lowercased()] = badge
+        }
+        let pinned = logins.map { login in
+            byLogin[login.lowercased()] ?? ReviewerBadge(
+                login: login,
+                initials: ReviewerBadge.initials(for: login),
+                avatarURL: ReviewerBadge.profilePictureURL(for: login),
+                tone: .neutral,
+                isOnPullRequest: false
+            )
+        }
+        let rest = badges.filter { !pinnedKeys.contains($0.login.lowercased()) }
+        return (pinned, rest)
     }
 
     // MARK: Emphasis

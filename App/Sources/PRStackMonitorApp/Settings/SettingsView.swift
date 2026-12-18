@@ -228,6 +228,29 @@ struct RepositoryRow: View {
     var repository: SettingsModel.RepositorySetting
 
     var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            tagRow
+            // Its own line: beside the tag pattern, a 520 pt window has no room left for it
+            // and the grouped form drops it rather than wrapping.
+            HStack(spacing: 8) {
+                Text("Always show reviewers")
+                    .foregroundStyle(.secondary)
+                    .fixedSize()
+                TextField(
+                    "Always show reviewers",
+                    text: pinned,
+                    prompt: Text("logins, comma separated")
+                )
+                .labelsHidden()
+                .textFieldStyle(.roundedBorder)
+                .help("Reviewers always shown first on every pull request in this repository, "
+                    + "even when they have not been asked. Blank pins nobody.")
+            }
+            .padding(.leading, 20)
+        }
+    }
+
+    private var tagRow: some View {
         HStack(spacing: 10) {
             Toggle(repository.name, isOn: selected)
                 // The checkbox is meaningless in All mode, but the row stays visible: the
@@ -242,6 +265,13 @@ struct RepositoryRow: View {
                 .frame(width: 130)
                 .help("Which tags count as releases in this repository. Blank uses \(model.defaultTagPattern).")
         }
+    }
+
+    private var pinned: Binding<String> {
+        Binding(
+            get: { repository.pinnedReviewers },
+            set: { model.setPinnedReviewers($0, for: repository.name) }
+        )
     }
 
     private var selected: Binding<Bool> {

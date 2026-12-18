@@ -1,5 +1,6 @@
 import Foundation
 import GitHubKit
+import PRStackCore
 
 /// The `UserDefaults` keys the app reads, in one place.
 ///
@@ -15,6 +16,7 @@ import GitHubKit
 /// poll.
 enum AppDefaults {
     static let tagPatternsKey = "tagPatterns"
+    static let pinnedReviewersKey = "pinnedReviewers"
     static let showsDraftsKey = "showsDrafts"
     static let panelDismissalKey = "panelDismissal"
     static let repoScopeModeKey = "repoScopeMode"
@@ -69,6 +71,41 @@ enum AppDefaults {
             defaults.removeObject(forKey: tagPatternsKey)
         } else {
             defaults.set(patterns.byRepository, forKey: tagPatternsKey)
+        }
+    }
+
+    // MARK: - Pinned reviewers
+
+    /// The repository → typed-text map behind ``PinnedReviewers``, exactly as the Settings
+    /// field holds it. Entries that are not `String: String` are dropped.
+    ///
+    /// Not account-scoped, for the reason the tag patterns are not: it is keyed by
+    /// repository, and a repository's reviewers are the same whoever is looking.
+    static func pinnedReviewerText(_ defaults: UserDefaults = .standard) -> [String: String] {
+        guard let stored = defaults.dictionary(forKey: pinnedReviewersKey) else { return [:] }
+        var text: [String: String] = [:]
+        for (repository, value) in stored {
+            guard let value = value as? String else { continue }
+            text[repository.lowercased()] = value
+        }
+        return text
+    }
+
+    static func pinnedReviewers(_ defaults: UserDefaults = .standard) -> PinnedReviewers {
+        PinnedReviewers(pinnedReviewerText(defaults))
+    }
+
+    /// Stores one repository's field. Blank removes the entry, and an empty map removes the
+    /// key, so "nobody pinned" reads the same as a fresh install.
+    static func setPinnedReviewerText(_ text: String, for repository: String, _ defaults: UserDefaults = .standard) {
+        let key = repository.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        guard !key.isEmpty else { return }
+        var all = pinnedReviewerText(defaults)
+        all[key] = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : text
+        if all.isEmpty {
+            defaults.removeObject(forKey: pinnedReviewersKey)
+        } else {
+            defaults.set(all, forKey: pinnedReviewersKey)
         }
     }
 
