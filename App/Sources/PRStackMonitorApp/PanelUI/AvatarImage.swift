@@ -12,13 +12,13 @@ struct AvatarImage<Fallback: View>: View {
     var size: CGFloat
     @ViewBuilder var fallback: () -> Fallback
 
-    @State private var image: NSImage?
+    @ViewState private var image: NSImage?
 
     init(url: URL?, size: CGFloat, @ViewBuilder fallback: @escaping () -> Fallback) {
         self.url = url
         self.size = size
         self.fallback = fallback
-        _image = State(initialValue: AvatarCache.shared.cached(AvatarCache.sized(url, points: size)))
+        _image = ViewState(wrappedValue: AvatarCache.shared.cached(AvatarCache.sized(url, points: size)))
     }
 
     var body: some View {

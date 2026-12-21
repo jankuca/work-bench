@@ -15,14 +15,14 @@ struct PanelView: View {
     @ObservedObject var controller: PanelController
     @ObservedObject var layout: PanelLayout
 
-    @State private var contentHeight: CGFloat = Tokens.Panel.minBodyHeight
+    @ViewState private var contentHeight: CGFloat = Tokens.Panel.minBodyHeight
     /// Header, banner and footer together: everything that is not the scrolling body, and so
     /// what has to come off the screen's room before the body gets the rest.
-    @State private var chromeHeight: CGFloat = 0
+    @ViewState private var chromeHeight: CGFloat = 0
     /// Whether the sync-step card is showing. Owned here rather than in the footer so the card
     /// can float over the rows as a panel-wide overlay instead of being clipped inside the
     /// footer's own row.
-    @State private var showingProgress = false
+    @ViewState private var showingProgress = false
 
     private var progressSteps: [SyncStepPresentation] { controller.panel.footer.progressSteps }
 
